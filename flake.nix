@@ -51,6 +51,17 @@
 
           inherit (pkgs) ghostty-vt zig_0_16;
           ghostty-vt-cross = pkgsArmv7.ghostty-vt;
+          # Paper Pro family (i.MX8M Mini, Cortex-A53), for the qtfb build
+          ghostty-vt-rmpp = pkgsLinux.ghostty-vt.override {
+            zigTarget = "aarch64-linux-gnu";
+            zigCpu = "cortex_a53";
+          };
+          # Linked statically: the Paper Pro has no libevdev
+          libevdev-rmpp = pkgsLinux.pkgsCross.aarch64-multiplatform.libevdev.overrideAttrs (o: {
+            dontDisableStatic = true;
+          });
+          # libudev and libsystemd come from the tablet, their headers from here
+          systemd-headers = pkgsLinux.systemd.dev;
           inherit nix-installer;
         }
         // lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 {

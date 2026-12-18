@@ -10,8 +10,11 @@ constexpr std::string_view default_config = R"(
 # Layout of the virtual keyboard.
 layout = "qwerty"
 
-# Keymap for any physical keyboards. Defaults to the us rM pogo keyboard.
-keymap = "rm-qwerty"
+# Keymap for any physical keyboards:
+#  * auto: under AppLoad, the keys as xochitl reads them with the keyboard's
+#    own language; else rm-qwerty
+#  * rm-qwerty (the US rM pogo keyboard), qwerty, timower
+keymap = "auto"
 
 # Auto rotate if keyboard is connected.
 auto-rotate = true

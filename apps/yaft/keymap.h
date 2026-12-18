@@ -22,9 +22,11 @@ extern const KeyMap qwerty_keymap;
 extern const KeyMap rm_qwerty_keymap;
 extern const KeyMap timower_keymap;
 
-// Name mapping for config file
+// Name mapping for config file. "auto" (null): under AppLoad the keys as
+// xochitl's layout reads them, else rm-qwerty.
 const std::initializer_list<std::pair<std::string_view, const KeyMap*>>
   keymaps = {
+    { "auto", nullptr },
     { "qwerty", &qwerty_keymap },
     { "rm-qwerty", &rm_qwerty_keymap },
     { "timower", &timower_keymap },

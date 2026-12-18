@@ -68,9 +68,10 @@ public:
         Keyboard(term.get(),
                  KeyboardParams{
                    .layout = layout,
-                   .keymap = *config.keymap,
+                   .keymap = *keymap,
                    .repeatDelay = std::chrono::milliseconds(config.repeatDelay),
                    .repeatTime = repeatRateMs,
+                   .hostKeys = hostKeys,
                  },
                  [this](int num) {
                    setState([](auto& self) {
@@ -98,4 +99,6 @@ private:
   rmlib::Rotation rotation = rmlib::Rotation::None;
   bool smallKeyboard = false;
   bool hideKeyboard = false;
+  const KeyMap* keymap = &rm_qwerty_keymap; // config.keymap, or rm-qwerty
+  bool hostKeys = false; // keys from AppLoad, in xochitl's layout
 };

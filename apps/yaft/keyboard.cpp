@@ -4,6 +4,16 @@
 
 #include "terminal_adapter.h"
 
+#include <utf8.h>
+
+#include <array>
+#include <cctype>
+#include <iterator>
+#include <linux/input-event-codes.h>
+#include <string>
+#include <string_view>
+#include <utility>
+
 using namespace rmlib;
 
 namespace {
@@ -271,7 +281,7 @@ KeyboardRenderObject::sendKeyDown(int scancode,
   const auto action =
     repeat ? GHOSTTY_KEY_ACTION_REPEAT : GHOSTTY_KEY_ACTION_PRESS;
 
-  if (scancode > 0xFF) {
+  if (scancode >= Escape) {
     const auto key = specialToGhosttyKey(scancode);
     if (key == GHOSTTY_KEY_UNIDENTIFIED) {
       std::cerr << "unknown special key: " << scancode << std::endl;
@@ -291,6 +301,15 @@ KeyboardRenderObject::sendKeyDown(int scancode,
                           mods,
                           std::string_view(&c, 1),
                           uint32_t(uint8_t(scancode)));
+    return;
+  }
+
+  // Beyond ASCII (é, ç, €...): the character itself, as UTF-8
+  if (scancode >= 0xA0 && scancode < 0x110000) {
+    std::string utf8;
+    utf8::append(char32_t(scancode), std::back_inserter(utf8));
+    widget->term->sendKey(
+      action, GHOSTTY_KEY_UNIDENTIFIED, mods, utf8, uint32_t(scancode));
     return;
   }
 
@@ -448,8 +467,232 @@ KeyboardRenderObject::handleTouchEvent(const Ev& ev) {
   }
 }
 
+namespace {
+// The Qt::Key values AppLoad forwards
+namespace qtkey {
+constexpr int escape = 0x01000000;
+constexpr int tab = 0x01000001;
+constexpr int backtab = 0x01000002;
+constexpr int backspace = 0x01000003;
+constexpr int enter = 0x01000004;
+constexpr int keypad_enter = 0x01000005;
+constexpr int del = 0x01000007;
+constexpr int home = 0x01000010;
+constexpr int end = 0x01000011;
+constexpr int left = 0x01000012;
+constexpr int up = 0x01000013;
+constexpr int right = 0x01000014;
+constexpr int down = 0x01000015;
+constexpr int page_up = 0x01000016;
+constexpr int page_down = 0x01000017;
+constexpr int shift = 0x01000020;
+constexpr int control = 0x01000021;
+constexpr int alt = 0x01000023;
+constexpr int caps_lock = 0x01000024;
+constexpr int alt_gr = 0x01001103;
+constexpr int dead_grave = 0x01001250;
+constexpr int dead_acute = 0x01001251;
+constexpr int dead_circumflex = 0x01001252;
+constexpr int dead_tilde = 0x01001253;
+constexpr int dead_diaeresis = 0x01001257;
+} // namespace qtkey
+
+int
+specialFromQtKey(int key) {
+  switch (key) {
+    case qtkey::escape:
+      return Escape;
+    case qtkey::tab:
+    case qtkey::backtab:
+      return Tab;
+    case qtkey::backspace:
+      return Backspace;
+    case qtkey::enter:
+    case qtkey::keypad_enter:
+      return Enter;
+    case qtkey::del:
+      return Del;
+    case qtkey::home:
+      return Home;
+    case qtkey::end:
+      return End;
+    case qtkey::left:
+      return Left;
+    case qtkey::up:
+      return Up;
+    case qtkey::right:
+      return Right;
+    case qtkey::down:
+      return Down;
+    case qtkey::page_up:
+      return PageUp;
+    case qtkey::page_down:
+      return PageDown;
+    default:
+      return 0;
+  }
+}
+
+int
+accentOfDeadKey(int key) {
+  switch (key) {
+    case qtkey::dead_grave:
+      return '`';
+    case qtkey::dead_acute:
+      return 0xB4; // ´
+    case qtkey::dead_circumflex:
+      return '^';
+    case qtkey::dead_tilde:
+      return '~';
+    case qtkey::dead_diaeresis:
+      return 0xA8; // ¨
+    default:
+      return 0;
+  }
+}
+
+// Qt keys name letters by their capital: Key_A, Key_Eacute (É)...
+bool
+isCapitalLetter(int c) {
+  return (c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7);
+}
+
+// An accent on a letter, as a dead key then a letter make it: ^ e -> ê.
+int
+compose(int accent, int c) {
+  struct Entry {
+    int accent;
+    std::string_view from;
+    std::u32string_view to;
+  };
+  static const std::array<Entry, 5> table = { {
+    { '^', "aeiouAEIOU", U"âêîôûÂÊÎÔÛ" },
+    { 0xA8, "aeiouyAEIOUY", U"äëïöüÿÄËÏÖÜŸ" },
+    { '`', "aeiouAEIOU", U"àèìòùÀÈÌÒÙ" },
+    { 0xB4, "aeiouyAEIOUY", U"áéíóúýÁÉÍÓÚÝ" },
+    { '~', "anoANO", U"ãñõÃÑÕ" },
+  } };
+  for (const auto& entry : table) {
+    if (entry.accent != accent) {
+      continue;
+    }
+    const auto pos = entry.from.find(char(c));
+    if (c < 0x80 && pos != std::string_view::npos) {
+      return int(entry.to[pos]);
+    }
+  }
+  return 0;
+}
+} // namespace
+
+void
+KeyboardRenderObject::handleHostKeyEvent(const rmlib::input::KeyEvent& ev) {
+  auto& state = hostKeys;
+  const bool press = ev.type != input::KeyEvent::Release;
+  const int key = ev.keyCode;
+  // A release without its press: the input method took the press, to
+  // compose an accent ("^" then "e"), and never passes the result on.
+  bool swallowed = false;
+  if (press) {
+    state.pressed.insert(key);
+  } else {
+    swallowed = state.pressed.erase(key) == 0;
+  }
+
+  switch (key) {
+    case qtkey::shift:
+      state.shift = press;
+      return;
+    case qtkey::control: // Ctrl comes from the keyboard's device instead
+      return;
+    case qtkey::alt:
+      state.alt = press;
+      return;
+    case qtkey::alt_gr:
+      state.altGr = press;
+      return;
+    case qtkey::caps_lock:
+      if (press) {
+        state.capsLock = !state.capsLock;
+      }
+      return;
+    default:
+      break;
+  }
+  if (!press && !swallowed) {
+    return;
+  }
+
+  if (const auto accent = accentOfDeadKey(key); accent != 0) {
+    state.deadKey = accent;
+    return;
+  }
+  // Keys taken by the input method count when they finish an accent
+  if (swallowed && state.deadKey == 0) {
+    return;
+  }
+
+  if (const auto special = specialFromQtKey(key); special != 0) {
+    state.deadKey = 0;
+    sendKeyDown(
+      special, state.shift || key == qtkey::backtab, state.alt, state.ctrl);
+    return;
+  }
+
+  if (key >= Escape) { // other keys without a character: volume, power...
+    return;
+  }
+
+  // A character, already the one the layout gives (Shift and AltGr
+  // included): only letters still need their case.
+  int c = key;
+  const bool capital = state.shift != state.capsLock;
+  // Qt has no key for the euro sign: AppLoad sends AltGr+E as an E, its
+  // text left out. AltGr+E is the euro sign on every European layout.
+  if (state.altGr && c == 'E') {
+    c = 0x20AC;
+  }
+  if (isCapitalLetter(c) && !capital) {
+    c = c < 0x80 ? std::tolower(c) : c + 0x20;
+  }
+
+  if (state.deadKey != 0) {
+    const auto accent = std::exchange(state.deadKey, 0);
+    if (c == ' ') {
+      c = accent;
+    } else if (const auto composed = compose(accent, c); composed != 0) {
+      c = composed;
+    } else {
+      sendKeyDown(accent, false, false, false);
+    }
+  }
+
+  // ASCII letters go as capitals with the shift flag, for Ctrl and Alt
+  // combinations; the rest as the character itself.
+  if (c < 0x80 && std::isalpha(c) != 0) {
+    sendKeyDown(std::toupper(c), capital, state.alt, state.ctrl);
+  } else {
+    sendKeyDown(c, false, state.alt, state.ctrl);
+  }
+}
+
 void
 KeyboardRenderObject::handleKeyEvent(const rmlib::input::KeyEvent& ev) {
+  if (ev.source == input::KeyEvent::Host) {
+    if (widget->params.hostKeys) {
+      handleHostKeyEvent(ev);
+    }
+    return;
+  }
+  if (widget->params.hostKeys) {
+    // The same keys come from AppLoad, but for Ctrl's press, which xochitl
+    // keeps: Ctrl is at the same place on every layout, so read it here.
+    if (ev.keyCode == KEY_LEFTCTRL || ev.keyCode == KEY_RIGHTCTRL) {
+      hostKeys.ctrl = ev.type != input::KeyEvent::Release;
+    }
+    return;
+  }
+
   const auto& keymap = widget->params.keymap;
 
   auto it = keymap.find(ev.keyCode);

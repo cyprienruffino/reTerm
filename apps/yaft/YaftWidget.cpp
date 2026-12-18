@@ -5,6 +5,7 @@
 #include "util.h"
 
 #include <Device.h>
+#include <Qtfb.h>
 
 #include <csignal>
 #include <cstring>
@@ -159,6 +160,23 @@ YaftState::init(rmlib::AppContext& ctx, const rmlib::BuildContext& /*unused*/) {
 
 void
 YaftState::checkLandscape(rmlib::AppContext& ctx) {
+  keymap = config.keymap;
+  // Under AppLoad, "auto" takes the keys as xochitl's own layout reads them
+  hostKeys = keymap == nullptr && qtfb::isQtfbApp();
+  if (keymap == nullptr) {
+    keymap = &rm_qwerty_keymap;
+  }
+
+  // Under AppLoad, follow the screen: xochitl turns with the tablet and the
+  // Type Folio, and AppLoad passes it on.
+  if (const auto hostRotation = ctx.getInputManager().getHostRotation()) {
+    hideKeyboard =
+      config.autoRotate &&
+      ctx.getInputManager().getBaseDevices().pogoKeyboard != nullptr &&
+      *hostRotation != Rotation::None && *hostRotation != Rotation::Inverted;
+    rotation = *hostRotation;
+    return;
+  }
   if (config.autoRotate) {
     const auto hasKeyboard =
       ctx.getInputManager().getBaseDevices().pogoKeyboard != nullptr;

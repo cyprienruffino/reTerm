@@ -12,6 +12,25 @@ There's an on-screen keyboard that can be partially hidden by long pressing the 
 When the type folio is attached the screen will go into landscape mode and the keyboard will be hidden.
 Mouse events are supported using the touchscreen.
 
+Paper Pro family (AppLoad)
+--------------------------
+
+On the reMarkable Paper Pro and Paper Pro Move, Yaft runs as an
+[AppLoad](https://github.com/asivery/rm-appload) app, drawing through qtfb at
+the tablet's own resolution. It turns with the screen: xochitl's orientation
+(turning the tablet, attaching the Type Folio) is passed on by AppLoad, and
+the on-screen keyboard hides in landscape while the Type Folio is attached.
+
+Build it in the [nix-remarkable-sdk](https://github.com/cyprienruffino/nix-remarkable-sdk)
+dev shell, with a Paper Pro reachable over ssh (its libudev is linked against):
+
+```sh
+tools/rmpp/build.sh root@10.11.99.1
+scp -r build/rmpp/appload/yaft root@10.11.99.1:/home/root/xovi/exthome/appload/
+```
+
+then tap Reload in AppLoad's menu.
+
 Config
 ------
 
