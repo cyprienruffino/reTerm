@@ -11,7 +11,11 @@
 namespace rmlib::device {
 
 // NOLINTNEXTLINE
-enum class DeviceType { reMarkable1, reMarkable2 };
+enum class DeviceType { reMarkable1, reMarkable2, paperPro, paperProMove };
+
+/// The screen's size in pixels, portrait.
+Size
+getScreenSize(DeviceType type);
 
 /// \returns The device type on which we're currently running or nullopt if
 /// detection fails.

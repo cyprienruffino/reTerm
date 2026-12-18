@@ -27,7 +27,7 @@ enum UpdateFlags {
 };
 
 struct FrameBuffer {
-  enum Type { rM1, Shim, rM2Stuff }; // NOLINT
+  enum Type { rM1, Shim, rM2Stuff, Qtfb }; // NOLINT
 
   /// Opens the framebuffer.
   static ErrorOr<FrameBuffer> open(std::optional<Size> requestedSize = {});
@@ -83,7 +83,7 @@ struct FrameBuffer {
 
   // members
   Type type;
-  unistdpp::FD fd;
+  unistdpp::FD fd; // the qtfb socket, for Qtfb
   Canvas canvas;
 
 private:
@@ -91,6 +91,12 @@ private:
     : type(type), fd(std::move(fd)), canvas(std::move(canvas)) {}
 
   void close();
+
+  static ErrorOr<FrameBuffer> openQtfb();
+  void doQtfbUpdate(Rect region, Waveform waveform, UpdateFlags flags) const;
+
+  size_t mapSize = 0;           // the shared memory's size, for Qtfb
+  mutable int refreshMode = -1; // the last one sent, for Qtfb
 
   static ErrorOr<Type> detectType();
 };

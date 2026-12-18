@@ -62,11 +62,20 @@ const BaseDevices rm2_paths = { {
   { { InputType::Keyboard, {} }, "rM_Keyboard" },
 } };
 
+// Touch and pen come from AppLoad (qtfb), only the keys are read directly.
+const BaseDevices rmpp_paths = { {
+  { { InputType::Power, {} }, "snvs-powerkey" },
+  { { InputType::Keyboard, {} }, "rM_Keyboard" },
+} };
+
 const BaseDevices&
 getInputNames(DeviceType type) {
   switch (type) {
     case DeviceType::reMarkable1:
       return rm1_paths;
+    case DeviceType::paperPro:
+    case DeviceType::paperProMove:
+      return rmpp_paths;
     default:
     case DeviceType::reMarkable2:
       return rm2_paths;
@@ -82,6 +91,12 @@ getDeviceType() {
   static const auto result = []() -> ErrorOr<DeviceType> {
     constexpr auto path = "/sys/devices/soc0/machine";
     auto name = TRY(unistdpp::readFile(path));
+    if (name.find("Ferrari") != std::string::npos) {
+      return DeviceType::paperPro;
+    }
+    if (name.find("Chiappa") != std::string::npos) {
+      return DeviceType::paperProMove;
+    }
     if (name.find("2.0") == std::string::npos) {
       return DeviceType::reMarkable1;
     }
@@ -92,12 +107,25 @@ getDeviceType() {
 #endif
 }
 
+Size
+getScreenSize(DeviceType type) {
+  switch (type) {
+    case DeviceType::paperPro:
+      return { 1620, 2160 };
+    case DeviceType::paperProMove:
+      return { 954, 1696 };
+    default:
+      return { screen_width, screen_height };
+  }
+}
+
 std::optional<BaseDevice>
 getBaseDevice(std::string_view name) {
   return getDeviceType()
     .transform([&](auto devType) -> std::optional<BaseDevice> {
       for (const auto& device : getInputNames(devType)) {
-        if (name.find(device.name) != std::string_view::npos) {
+        if (!device.name.empty() &&
+            name.find(device.name) != std::string_view::npos) {
           return device;
         }
       }
@@ -134,6 +162,10 @@ getBatteryInfo() {
 #else
   auto type = getDeviceType();
   if (!type) {
+    return std::nullopt;
+  }
+
+  if (*type == DeviceType::paperPro || *type == DeviceType::paperProMove) {
     return std::nullopt;
   }
 

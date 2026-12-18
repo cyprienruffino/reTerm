@@ -1,6 +1,7 @@
 #include "Input.h"
 
 #include "Device.h"
+#include "Qtfb.h"
 
 #include <unistdpp/file.h>
 #include <unistdpp/poll.h>
@@ -11,6 +12,7 @@
 #include <linux/input.h>
 
 #include <fcntl.h>
+#include <sys/socket.h>
 #include <unistd.h>
 
 #include <cstring>
@@ -198,6 +200,105 @@ KeyDevice::handleEvent(input_event event) {
   return std::vector<KeyEvent>{};
 }
 
+// Touch, pen and rotation from AppLoad. Its touch points come with ids,
+// which get the first free slot.
+struct QtfbDevice : public InputDeviceBase {
+  QtfbDevice(unistdpp::FD fd, std::optional<Rotation>& rotation)
+    : InputDeviceBase(std::move(fd), nullptr, "qtfb"), rotation(rotation) {
+    slotIds.fill(-1);
+  }
+
+  OptError<> readEvents(std::vector<Event>& out) final {
+    using namespace qtfb::proto;
+    ServerMessage msg{};
+    while (recv(fd.fd, &msg, sizeof(msg), MSG_DONTWAIT) > 0) {
+      if (msg.type == msg_device_state_init ||
+          msg.type == msg_device_state_changed) {
+        if (msg.deviceState.reason == state_reason_rotation) {
+          rotation = qtfb::fromAppLoadRotation(msg.deviceState.value);
+        }
+      } else if (msg.type == msg_user_input) {
+        handleInput(msg.userInput, out);
+      }
+    }
+    return {};
+  }
+
+  void handleInput(const qtfb::proto::UserInputContents& in,
+                   std::vector<Event>& out) {
+    using namespace qtfb::proto;
+    const auto location = Point{ in.x, in.y };
+    switch (in.inputType) {
+      case input_touch_press:
+      case input_touch_update:
+      case input_touch_release: {
+        const auto slot = slotFor(in.devId);
+        if (slot < 0) {
+          return;
+        }
+        TouchEvent ev;
+        ev.type = in.inputType == input_touch_press     ? TouchEvent::Down
+                  : in.inputType == input_touch_release ? TouchEvent::Up
+                                                        : TouchEvent::Move;
+        ev.id = in.devId;
+        ev.slot = slot;
+        ev.location = location;
+        out.emplace_back(ev);
+        if (ev.isUp()) {
+          slotIds.at(slot) = -1;
+        }
+        break;
+      }
+      case input_pen_press:
+      case input_pen_update:
+      case input_pen_release: {
+        PenEvent ev;
+        ev.type = in.inputType == input_pen_press     ? PenEvent::TouchDown
+                  : in.inputType == input_pen_release ? PenEvent::TouchUp
+                                                      : PenEvent::Move;
+        ev.location = location;
+        ev.pressure = in.d;
+        out.emplace_back(ev);
+        break;
+      }
+      case input_key_press:
+      case input_virtual_key_press:
+      case input_key_release:
+      case input_virtual_key_release: {
+        KeyEvent ev{};
+        ev.type = in.inputType == input_key_press ||
+                      in.inputType == input_virtual_key_press
+                    ? KeyEvent::Press
+                    : KeyEvent::Release;
+        ev.keyCode = in.x;
+        ev.source = KeyEvent::Host;
+        out.emplace_back(ev);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  int slotFor(int id) {
+    for (std::size_t i = 0; i < slotIds.size(); i++) {
+      if (slotIds.at(i) == id) {
+        return int(i);
+      }
+    }
+    for (std::size_t i = 0; i < slotIds.size(); i++) {
+      if (slotIds.at(i) == -1) {
+        slotIds.at(i) = id;
+        return int(i);
+      }
+    }
+    return -1;
+  }
+
+  std::optional<Rotation>& rotation;
+  std::array<int, max_num_slots> slotIds{};
+};
+
 std::unique_ptr<InputDeviceBase>
 makeDevice(unistdpp::FD fd,
            InputDeviceBase::EvDevPtr evdev,
@@ -266,11 +367,14 @@ InputDeviceBase::EvDevDeleter::operator()(libevdev* evdev) {
 
 const char*
 InputDeviceBase::getName() const {
-  return libevdev_get_name(evdev.get());
+  return evdev ? libevdev_get_name(evdev.get()) : path.c_str();
 }
 
 void
 InputDeviceBase::grab() const {
+  if (!evdev) {
+    return;
+  }
   int res = libevdev_grab(evdev.get(), LIBEVDEV_GRAB);
   if (res < 0) {
     std::cerr << "Grab failed: " << strerror(-res) << "\n";
@@ -279,6 +383,9 @@ InputDeviceBase::grab() const {
 
 void
 InputDeviceBase::ungrab() const {
+  if (!evdev) {
+    return;
+  }
   libevdev_grab(evdev.get(), LIBEVDEV_UNGRAB);
 }
 
@@ -298,6 +405,11 @@ InputManager::open(std::string_view input) {
     }
     return InputDeviceBase::EvDevPtr(dev);
   }());
+
+  // Under AppLoad, touch and pen come from it, in the app's own pixels
+  if (qtfb::isQtfbApp() && libevdev_has_event_type(dev.get(), EV_ABS) != 0) {
+    return nullptr;
+  }
 
   auto base = device::getBaseDevice(libevdev_get_name(dev.get()));
   auto baseTransform = [&]() -> Transform {
@@ -341,6 +453,15 @@ InputManager::open(std::string_view input) {
   }
 
   return devicePtr;
+}
+
+void
+InputManager::addQtfb(unistdpp::FD socket) {
+  auto device = std::make_unique<QtfbDevice>(std::move(socket), hostRotation);
+  // Rotation messages sent before the app's first poll
+  std::vector<Event> early;
+  (void)device->readEvents(early);
+  devices.emplace(device->path, std::move(device));
 }
 
 ErrorOr<BaseDevices>

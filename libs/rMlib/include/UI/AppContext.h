@@ -5,6 +5,7 @@
 #include <UI/Timer.h>
 
 #include <algorithm>
+#include <fcntl.h>
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -46,6 +47,12 @@ public:
   static ErrorOr<AppContext> makeContext(std::optional<Size> size = {}) {
     auto fb = TRY(fb::FrameBuffer::open(size));
     auto ctx = AppContext(std::move(fb));
+#ifndef EMULATE
+    if (ctx.framebuffer.type == fb::FrameBuffer::Qtfb) {
+      ctx.inputManager.addQtfb(
+        unistdpp::FD(fcntl(ctx.framebuffer.fd.fd, F_DUPFD_CLOEXEC, 0)));
+    }
+#endif
     TRY(ctx.inputManager.openAll());
     return ctx;
   }
@@ -132,6 +139,7 @@ public:
     }();
 
     std::size_t startDevices = inputManager.numDevices();
+    const auto startRotation = inputManager.getHostRotation();
     std::vector<input::Event> result;
 
     // Drop fds whose handle was disabled since the last poll, mirroring how
@@ -169,7 +177,8 @@ public:
       result = std::move(evs);
     }
 
-    if (inputManager.numDevices() != startDevices) {
+    if (inputManager.numDevices() != startDevices ||
+        inputManager.getHostRotation() != startRotation) {
       for (const auto& onDeviceUpdate : onDeviceUpdates) {
         onDeviceUpdate();
       }

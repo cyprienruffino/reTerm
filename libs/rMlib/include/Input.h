@@ -59,6 +59,10 @@ struct PenEvent {
 struct KeyEvent {
   enum { Release = 0, Press = 1, Repeat = 2 } type;
   int keyCode;
+
+  // Device: keyCode is a Linux key (a key's position). Host: a Qt::Key from
+  // AppLoad, already turned into a character by xochitl's keyboard layout.
+  enum Source { Device, Host } source = Device;
 };
 
 template<typename T>
@@ -119,6 +123,14 @@ struct InputManager {
   ErrorOr<std::vector<Event>> waitForInput(
     std::vector<pollfd>& extraFds,
     std::optional<std::chrono::milliseconds> timeout = std::nullopt);
+
+#ifndef EMULATE
+  /// Takes touch, pen and rotation from AppLoad, over the qtfb socket.
+  void addQtfb(unistdpp::FD socket);
+#endif
+
+  /// The rotation AppLoad asks for, when running under it.
+  std::optional<Rotation> getHostRotation() const { return hostRotation; }
 
   template<typename... ExtraFds>
   auto waitForInput(std::optional<std::chrono::milliseconds> timeout,
@@ -182,6 +194,7 @@ private:
 
   BaseDevices baseDevices;
   unistdpp::FD udevMonitorFd;
+  std::optional<Rotation> hostRotation;
 
   template<typename T>
   struct UdevDeleter {

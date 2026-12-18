@@ -128,6 +128,9 @@ private:
   }
 
   bool handleKeyEv(const input::KeyEvent& ev) {
+    if (ev.source == input::KeyEvent::Host) { // Qt keys, not Linux ones
+      return false;
+    }
     if (ev.type == input::KeyEvent::Press &&
         this->widget->gestures.onKeyDownFn) {
       this->widget->gestures.onKeyDownFn(ev.keyCode);

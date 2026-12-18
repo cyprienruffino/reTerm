@@ -4,7 +4,7 @@ option(EMULATE "Emulate a rM tablet using SDL" OFF)
 option(EMULATE_UINPUT "Emulate input devices using uinput" OFF)
 option(BUILTIN_FONT "Use builtin noto font instead of system font" ON)
 
-set(RMLIB_SOURCES Device.cpp Canvas.cpp)
+set(RMLIB_SOURCES Device.cpp Canvas.cpp Qtfb.cpp)
 
 if(EMULATE)
   list(APPEND RMLIB_SOURCES EmulatedFramebuffer.cpp)
