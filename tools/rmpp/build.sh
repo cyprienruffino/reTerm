@@ -6,8 +6,9 @@
 # which provides the aarch64 cross compiler and $RM_TOOLCHAIN_FILE.
 #
 # libudev and libsystemd are linked against the tablet's own copies, fetched
-# once over ssh; libevdev (absent on the tablet) and libghostty-vt are built
-# by this repo's flake and linked statically.
+# once over ssh; libevdev (absent on the tablet), libxkbcommon and
+# libghostty-vt are built by this repo's flake and linked statically. The
+# keyboard layouts' data (xkeyboard-config) ships in the app, in xkb/.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -30,6 +31,9 @@ fi
 ghostty="${GHOSTTY_VT_PREFIX:-$(nix build --no-link --print-out-paths "$root#ghostty-vt-rmpp")}"
 evdev="$(nix build --no-link --print-out-paths "$root#libevdev-rmpp")"
 systemd="$(nix build --no-link --print-out-paths "$root#systemd-headers")"
+xkbcommon="$(nix build --no-link --print-out-paths "$root#libxkbcommon-rmpp")"
+xkbcommon_dev="$(nix build --no-link --print-out-paths "$root#libxkbcommon-rmpp.dev")"
+xkb_data="$(nix build --no-link --print-out-paths "$root#xkb-data-rmpp")"
 # xxd embeds the font
 PATH="$(nix build --no-link --print-out-paths nixpkgs#xxd)/bin:$PATH"
 
@@ -45,6 +49,7 @@ PC
 pc libudev "-I$systemd/include" "-L$sysroot/lib -ludev"
 pc libsystemd "-I$systemd/include" "-L$sysroot/lib -lsystemd"
 pc libevdev "-I$evdev/include/libevdev-1.0" "-L$evdev/lib -levdev"
+pc xkbcommon "-I$xkbcommon_dev/include" "-L$xkbcommon/lib -lxkbcommon"
 
 PKG_CONFIG_LIBDIR="$sysroot/lib/pkgconfig" PKG_CONFIG_PATH="" \
 cmake -B "$build/cmake" -G Ninja \
@@ -63,4 +68,6 @@ cp "$build/cmake/apps/yaft/yaft" "$app/yaft"
 aarch64-unknown-linux-gnu-strip "$app/yaft"
 cp "$root/apps/yaft/appload/external.manifest.json" "$app/"
 cp "$root/apps/yaft/draft/yaft.png" "$app/icon.png"
+cp -r "$xkb_data" "$app/xkb"
+chmod -R u+w "$app/xkb"
 echo "Built $app"

@@ -5,7 +5,6 @@
 #include "util.h"
 
 #include <Device.h>
-#include <Qtfb.h>
 
 #include <csignal>
 #include <cstring>
@@ -161,10 +160,11 @@ YaftState::init(rmlib::AppContext& ctx, const rmlib::BuildContext& /*unused*/) {
 void
 YaftState::checkLandscape(rmlib::AppContext& ctx) {
   keymap = config.keymap;
-  // Under AppLoad, "auto" takes the keys as xochitl's own layout reads them
-  hostKeys = keymap == nullptr && qtfb::isQtfbApp();
-  if (keymap == nullptr) {
+  if (keymap == nullptr) { // "auto"
     keymap = &rm_qwerty_keymap;
+    updateXkb(ctx);
+  } else {
+    xkb.reset();
   }
 
   // Under AppLoad, follow the screen: xochitl turns with the tablet and the
@@ -184,6 +184,31 @@ YaftState::checkLandscape(rmlib::AppContext& ctx) {
     rotation = hasKeyboard ? Rotation::Clockwise : config.rotation;
   } else {
     rotation = config.rotation;
+  }
+}
+
+void
+YaftState::updateXkb(rmlib::AppContext& ctx) {
+  // The standard layout for the language the keyboard reports, from the xkb
+  // data shipped with the app; without it, the rM keyboard's US keymap.
+  const auto* keyboard = ctx.getInputManager().getBaseDevices().pogoKeyboard;
+  const auto language = keyboard != nullptr
+                          ? device::getKeyboardLanguage(keyboard->path)
+                          : std::nullopt;
+  const auto layout = xkbLayoutForLanguage(language.value_or("US"));
+  if (xkb != nullptr && xkb->layout() == layout) {
+    return;
+  }
+
+  const auto data = findXkbData();
+  if (!data.has_value()) {
+    xkb.reset();
+    return;
+  }
+  const bool isoFolio = language.has_value() && *language != "US";
+  xkb = XkbKeys::create(*data, layout, isoFolio);
+  if (xkb == nullptr) {
+    xkb = XkbKeys::create(*data, "us", isoFolio);
   }
 }
 

@@ -3,8 +3,7 @@
 #include <UI.h>
 
 #include "keymap.h"
-
-#include <unordered_set>
+#include "xkb_keys.h"
 
 struct KeyInfo;
 struct EvKeyInfo;
@@ -23,9 +22,8 @@ struct KeyboardParams {
   std::chrono::milliseconds repeatDelay;
   std::chrono::milliseconds repeatTime;
 
-  // Take physical keys from AppLoad, as xochitl's layout turned them into
-  // characters, instead of from the keyboard's device with `keymap`.
-  bool hostKeys = false;
+  // Read physical keyboards with this xkb layout rather than `keymap`.
+  XkbKeys* xkb = nullptr;
 };
 
 /// Keyboard widget, displays a virtual keyboard of the given layout.
@@ -91,7 +89,7 @@ private:
   void handleTouchEvent(const Ev& ev);
 
   void handleKeyEvent(const rmlib::input::KeyEvent& ev);
-  void handleHostKeyEvent(const rmlib::input::KeyEvent& ev);
+  void handleXkbKeyEvent(const rmlib::input::KeyEvent& ev);
 
   rmlib::UpdateRegion drawKey(rmlib::Point pos,
                               const KeyInfo& key,
@@ -128,18 +126,9 @@ private:
 
   rmlib::TimerHandle repeatTimer;
 
-  // Keys from AppLoad: modifiers as pressed, and a dead key waiting for the
-  // next character (its accent's code point).
-  struct HostKeyState {
-    bool shift = false;
-    bool ctrl = false;
-    bool alt = false;
-    bool altGr = false;
-    bool capsLock = false;
-    int deadKey = 0;
-    // Keys whose press came through: xochitl's input method takes the
-    // presses of a dead key and of the letter after it, and lets only their
-    // releases through.
-    std::unordered_set<int> pressed;
-  } hostKeys;
+  // The physical key held down with an xkb layout, to repeat
+  struct XkbRepeat {
+    int keyCode = -1;
+    TimeSource::time_point nextRepeat;
+  } xkbRepeat;
 };

@@ -22,8 +22,8 @@ extern const KeyMap qwerty_keymap;
 extern const KeyMap rm_qwerty_keymap;
 extern const KeyMap timower_keymap;
 
-// Name mapping for config file. "auto" (null): under AppLoad the keys as
-// xochitl's layout reads them, else rm-qwerty.
+// Name mapping for config file. "auto" (null): the keyboard's language in
+// xkb (xkb_keys.h), else rm-qwerty.
 const std::initializer_list<std::pair<std::string_view, const KeyMap*>>
   keymaps = {
     { "auto", nullptr },

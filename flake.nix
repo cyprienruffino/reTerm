@@ -60,6 +60,36 @@
           libevdev-rmpp = pkgsLinux.pkgsCross.aarch64-multiplatform.libevdev.overrideAttrs (o: {
             dontDisableStatic = true;
           });
+          # Keyboard layouts for Yaft, linked statically; the layouts' data
+          # (xkb-data-rmpp) ships with the app.
+          libxkbcommon-rmpp =
+            (pkgsLinux.pkgsCross.aarch64-multiplatform.libxkbcommon.override {
+              withWaylandTools = false;
+            }).overrideAttrs
+              (o: {
+                outputs = [
+                  "out"
+                  "dev"
+                ];
+                mesonFlags = [
+                  "-Ddefault_library=static"
+                  "-Denable-x11=false"
+                  "-Denable-wayland=false"
+                  "-Denable-xkbregistry=false"
+                  "-Denable-docs=false"
+                  "-Denable-tools=false"
+                  "-Denable-bash-completion=false"
+                ];
+                doCheck = false;
+              });
+          # The xkb layouts and the compose sequences (dead keys) Yaft loads
+          xkb-data-rmpp = pkgsLinux.runCommand "xkb-data-rmpp" { } ''
+            xkb=${pkgsLinux.xkeyboard_config}/share/X11/xkb
+            mkdir -p $out/rules
+            cp -rL $xkb/compat $xkb/keycodes $xkb/symbols $xkb/types $out/
+            cp -L $xkb/rules/evdev $out/rules/
+            cp -L ${pkgsLinux.xorg.libX11.out}/share/X11/locale/en_US.UTF-8/Compose $out/
+          '';
           # libudev and libsystemd come from the tablet, their headers from here
           systemd-headers = pkgsLinux.systemd.dev;
           inherit nix-installer;

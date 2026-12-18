@@ -21,6 +21,12 @@ the tablet's own resolution. It turns with the screen: xochitl's orientation
 (turning the tablet, attaching the Type Folio) is passed on by AppLoad, and
 the on-screen keyboard hides in landscape while the Type Folio is attached.
 
+The Type Folio types in the standard layout of the language it reports
+(`fr` for a French folio, `de` for a German one...), from xkeyboard-config's
+data shipped with the app, dead keys included. Keys follow that standard PC
+layout rather than the folio's own legends where they differ (a French
+folio's £ key types `*`).
+
 Build it in the [nix-remarkable-sdk](https://github.com/cyprienruffino/nix-remarkable-sdk)
 dev shell, with a Paper Pro reachable over ssh (its libudev is linked against):
 
@@ -40,9 +46,11 @@ For syntax see [config.cpp](./config.cpp). The default config is:
 # Layout of the virtual keyboard.
 layout = "qwerty"
 
-# Keymap for any physical keyboards. Defaults to the us rM pogo keyboard.
-#  * qwerty or rm-qwerty
-keymap = "rm-qwerty"
+# Keymap for any physical keyboards:
+#  * auto: the standard layout for the language the keyboard reports
+#    (fr, de...), where the app ships its xkb data; else rm-qwerty
+#  * rm-qwerty (the US rM pogo keyboard), qwerty, timower
+keymap = "auto"
 
 # Auto rotate if keyboard is connected.
 auto-rotate = true

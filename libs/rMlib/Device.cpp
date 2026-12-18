@@ -192,6 +192,27 @@ getBatteryInfo() {
 #endif
 }
 
+std::optional<std::string>
+getKeyboardLanguage(std::string_view devicePath) {
+  const auto slash = devicePath.rfind('/');
+  const auto name =
+    devicePath.substr(slash == std::string_view::npos ? 0 : slash + 1);
+  const auto path =
+    "/sys/class/input/" + std::string(name) + "/device/device/language";
+  auto language = unistdpp::readFile(path);
+  if (!language) {
+    return std::nullopt;
+  }
+  auto result = *language;
+  while (!result.empty() && (result.back() == '\n' || result.back() == ' ')) {
+    result.pop_back();
+  }
+  if (result.empty()) {
+    return std::nullopt;
+  }
+  return result;
+}
+
 bool
 isPogoConnected() {
 #ifndef EMULATE

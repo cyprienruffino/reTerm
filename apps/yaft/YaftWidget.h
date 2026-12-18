@@ -71,7 +71,7 @@ public:
                    .keymap = *keymap,
                    .repeatDelay = std::chrono::milliseconds(config.repeatDelay),
                    .repeatTime = repeatRateMs,
-                   .hostKeys = hostKeys,
+                   .xkb = xkb.get(),
                  },
                  [this](int num) {
                    setState([](auto& self) {
@@ -82,6 +82,7 @@ public:
 
 private:
   void checkLandscape(rmlib::AppContext& ctx);
+  void updateXkb(rmlib::AppContext& ctx);
   void readInotify(rmlib::AppContext& ctx) const;
 
   std::unique_ptr<Terminal> term;
@@ -100,5 +101,6 @@ private:
   bool smallKeyboard = false;
   bool hideKeyboard = false;
   const KeyMap* keymap = &rm_qwerty_keymap; // config.keymap, or rm-qwerty
-  bool hostKeys = false; // keys from AppLoad, in xochitl's layout
+  // With keymap "auto", physical keyboards in their language's xkb layout
+  std::unique_ptr<XkbKeys> xkb;
 };

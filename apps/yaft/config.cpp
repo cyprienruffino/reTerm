@@ -11,8 +11,8 @@ constexpr std::string_view default_config = R"(
 layout = "qwerty"
 
 # Keymap for any physical keyboards:
-#  * auto: under AppLoad, the keys as xochitl reads them with the keyboard's
-#    own language; else rm-qwerty
+#  * auto: the standard layout for the language the keyboard reports
+#    (fr, de...), where the app ships its xkb data; else rm-qwerty
 #  * rm-qwerty (the US rM pogo keyboard), qwerty, timower
 keymap = "auto"
 

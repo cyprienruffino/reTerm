@@ -45,4 +45,9 @@ listDirectory(std::string_view path, bool onlyFiles = true);
 bool
 isPogoConnected();
 
+/// The language a keyboard reports, like "FR" for the Paper Pro's Type
+/// Folio, from its input device's path (/dev/input/eventN).
+std::optional<std::string>
+getKeyboardLanguage(std::string_view devicePath);
+
 } // namespace rmlib::device
