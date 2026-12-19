@@ -130,7 +130,7 @@ struct InputManager {
 #endif
 
   /// The rotation AppLoad asks for, when running under it.
-  std::optional<Rotation> getHostRotation() const { return hostRotation; }
+  std::optional<Rotation> getHostRotation() const { return *hostRotation; }
 
   template<typename... ExtraFds>
   auto waitForInput(std::optional<std::chrono::milliseconds> timeout,
@@ -194,7 +194,10 @@ private:
 
   BaseDevices baseDevices;
   unistdpp::FD udevMonitorFd;
-  std::optional<Rotation> hostRotation;
+  // Shared with the qtfb device, which sets it: the manager moves (with its
+  // AppContext) after the device is added, so the device can't point into it.
+  std::shared_ptr<std::optional<Rotation>> hostRotation =
+    std::make_shared<std::optional<Rotation>>();
 
   template<typename T>
   struct UdevDeleter {

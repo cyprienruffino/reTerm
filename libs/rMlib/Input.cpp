@@ -203,8 +203,9 @@ KeyDevice::handleEvent(input_event event) {
 // Touch, pen and rotation from AppLoad. Its touch points come with ids,
 // which get the first free slot.
 struct QtfbDevice : public InputDeviceBase {
-  QtfbDevice(unistdpp::FD fd, std::optional<Rotation>& rotation)
-    : InputDeviceBase(std::move(fd), nullptr, "qtfb"), rotation(rotation) {
+  QtfbDevice(unistdpp::FD fd, std::shared_ptr<std::optional<Rotation>> rotation)
+    : InputDeviceBase(std::move(fd), nullptr, "qtfb")
+    , rotation(std::move(rotation)) {
     slotIds.fill(-1);
   }
 
@@ -215,7 +216,10 @@ struct QtfbDevice : public InputDeviceBase {
       if (msg.type == msg_device_state_init ||
           msg.type == msg_device_state_changed) {
         if (msg.deviceState.reason == state_reason_rotation) {
-          rotation = qtfb::fromAppLoadRotation(msg.deviceState.value);
+          *rotation = qtfb::fromAppLoadRotation(msg.deviceState.value);
+          std::cerr << "AppLoad rotation: " << msg.deviceState.value
+                    << (msg.type == msg_device_state_init ? " (initial)" : "")
+                    << std::endl;
         }
       } else if (msg.type == msg_user_input) {
         handleInput(msg.userInput, out);
@@ -295,7 +299,7 @@ struct QtfbDevice : public InputDeviceBase {
     return -1;
   }
 
-  std::optional<Rotation>& rotation;
+  std::shared_ptr<std::optional<Rotation>> rotation;
   std::array<int, max_num_slots> slotIds{};
 };
 
