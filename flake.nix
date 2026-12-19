@@ -1,69 +1,154 @@
 {
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+  description = "reTerm: a terminal for the reMarkable Paper Pro family, as an AppLoad app";
 
-  nixConfig = {
-    extra-substituters = [ "https://rm2-stuff.cachix.org" ];
-    extra-trusted-public-keys = [
-      "rm2-stuff.cachix.org-1:fl0LpfR74xZyeR4s94jljviKfoljLlxC4tdadeNRHcg="
-    ];
-  };
+  # The tablet runs the binaries against its own glibc, which must not be
+  # older than this nixpkgs': 25.11 has glibc 2.40, reMarkable OS 3.29 has 2.43.
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
 
   outputs =
     { self, nixpkgs }:
     let
-      # System types to support.
-      supportedSystems = [
+      systems = [
         "x86_64-linux"
-        "x86_64-darwin"
         "aarch64-linux"
-        "aarch64-darwin"
       ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f system);
 
-      forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
-      mkLinux = system: builtins.replaceStrings [ "darwin" ] [ "linux" ] system;
+      ghosttyVtOverlay = import ./nix/overlays/ghostty-vt.nix;
+      pkgsFor = system: nixpkgs.legacyPackages.${system}.extend ghosttyVtOverlay;
+
+      # Sources CMake would otherwise fetch
+      fetchedSources = pkgs: {
+        expected = pkgs.fetchzip {
+          url = "https://github.com/TartanLlama/expected/archive/refs/tags/v1.1.0.tar.gz";
+          hash = "sha256-AuRU8VI5l7Th9fJ5jIc/6mPm0Vqbbt6rY8QCCNDOU50=";
+        };
+        utfcpp = pkgs.fetchzip {
+          url = "https://github.com/nemtrif/utfcpp/archive/refs/tags/v4.0.0.tar.gz";
+          hash = "sha256-IuFbWS5rV3Bdmi+CqUrmgd7zTmWkpQksRpCrhT499fM=";
+        };
+      };
+
+      src = nixpkgs.lib.cleanSourceWith {
+        src = ./.;
+        filter =
+          path: type:
+          !(builtins.elem (baseNameOf path) [
+            "build"
+            "result"
+            "flake.nix"
+            "flake.lock"
+          ]);
+      };
     in
     {
       packages = forAllSystems (
         system:
         let
-          linuxSystem = mkLinux system;
-          lib = nixpkgs.lib;
-
-          ghosttyVtOverlay = import ./nix/overlays/ghostty-vt.nix;
-
-          pkgs = nixpkgs.legacyPackages."${system}".extend ghosttyVtOverlay;
-          pkgsLinux = nixpkgs.legacyPackages."${linuxSystem}".extend ghosttyVtOverlay;
-          # .extend's overlay propagates into pkgsCross (verified), so
-          # pkgsArmv7.ghostty-vt below auto-targets arm already.
-          pkgsArmv7 = pkgs.pkgsCross.armv7l-hf-multiplatform;
-
-          isDarwin = pkgs.stdenv.isDarwin;
-
-          nix-installer = pkgsArmv7.callPackage ./nix/pkgs/nix-installer.nix { };
-          rm-emu-packages = import ./nix/pkgs/rm-emu/default.nix {
-            inherit (nixpkgs) lib;
-            inherit pkgs pkgsLinux;
-          };
+          pkgs = pkgsFor system;
+          cross = pkgs.pkgsCross.aarch64-multiplatform;
+          sources = fetchedSources pkgs;
         in
-        {
-          default = pkgs.callPackage ./nix/pkgs/rm2-stuff.nix { };
-          dev-cross = pkgsArmv7.callPackage ./nix/pkgs/rm2-stuff.nix { };
+        rec {
+          # The AppLoad app, for the Paper Pro family: result/reterm is the
+          # directory to copy to ~/xovi/exthome/appload/ on the tablet.
+          default = reterm;
 
-          inherit (pkgs) ghostty-vt zig_0_16;
-          ghostty-vt-cross = pkgsArmv7.ghostty-vt;
-          # Paper Pro family (i.MX8M Mini, Cortex-A53), for the qtfb build
-          ghostty-vt-rmpp = pkgsLinux.ghostty-vt.override {
+          reterm = cross.stdenv.mkDerivation {
+            pname = "reterm";
+            version = "0.1.0";
+            inherit src;
+
+            nativeBuildInputs = [
+              pkgs.cmake
+              pkgs.ninja
+              pkgs.pkg-config
+              pkgs.xxd
+            ];
+            buildInputs = [
+              libevdev-rmpp
+              libxkbcommon-rmpp
+              # Only to link against: the tablet's own libudev is used at
+              # runtime (same soname and API).
+              cross.libudev-zero
+            ];
+
+            cmakeFlags = [
+              "-DCMAKE_BUILD_TYPE=MinSizeRel"
+              "-DFETCHCONTENT_SOURCE_DIR_EXPECTED=${sources.expected}"
+              "-DFETCHCONTENT_SOURCE_DIR_UTFCPP=${sources.utfcpp}"
+              "-DGHOSTTY_VT_PREFIX=${ghostty-vt-rmpp}"
+            ];
+            # The tablet's dynamic linker, not the Nix store's; libstdc++ and
+            # libgcc linked in, so only the tablet's glibc is needed.
+            preConfigure = ''
+              cmakeFlagsArray+=("-DCMAKE_EXE_LINKER_FLAGS=-Wl,--dynamic-linker=/lib/ld-linux-aarch64.so.1 -static-libstdc++ -static-libgcc")
+            '';
+            # No Nix store paths in the binary
+            NIX_DONT_SET_RPATH_FOR_BUILD = 1;
+            NIX_DONT_SET_RPATH = 1;
+            NIX_NO_SELF_RPATH = 1;
+            dontPatchELF = true;
+
+            ninjaFlags = [ "yaft" ];
+            installPhase = ''
+              runHook preInstall
+              app=$out/reterm
+              mkdir -p $app
+              install -m755 apps/yaft/reterm $app/reterm
+              $STRIP $app/reterm
+              cp $src/apps/yaft/appload/external.manifest.json $src/apps/yaft/appload/icon.png $app/
+              cp -r ${xkb-data-rmpp} $app/xkb
+              cp -r $src/LICENSE $src/LICENSES $app/
+              chmod -R u+w $app
+              runHook postInstall
+            '';
+            # The tablet's interpreter isn't in the build sandbox
+            dontFixup = true;
+          };
+
+          # reTerm on a PC, in an SDL window (rMlib's emulator), with the
+          # unit tests run as part of the build: nix run .#emulator
+          emulator = pkgs.stdenv.mkDerivation {
+            pname = "reterm-emulator";
+            version = "0.1.0";
+            inherit src;
+
+            nativeBuildInputs = [
+              pkgs.cmake
+              pkgs.ninja
+              pkgs.pkg-config
+              pkgs.xxd
+              pkgs.ctestCheckHook
+            ];
+            buildInputs = [
+              pkgs.sdl2-compat.dev
+              pkgs.catch2_3
+              pkgs.libxkbcommon
+              pkgs.libevdev
+            ];
+            cmakeFlags = [
+              "-DEMULATE=ON"
+              "-DBUILD_TESTS=ON"
+              "-DFETCHCONTENT_SOURCE_DIR_EXPECTED=${sources.expected}"
+              "-DFETCHCONTENT_SOURCE_DIR_UTFCPP=${sources.utfcpp}"
+              "-DGHOSTTY_VT_PREFIX=${pkgs.ghostty-vt}"
+            ];
+            doCheck = true;
+            meta.mainProgram = "reterm";
+          };
+
+          # libghostty-vt for the Cortex-A53, linked statically
+          ghostty-vt-rmpp = pkgs.ghostty-vt.override {
             zigTarget = "aarch64-linux-gnu";
             zigCpu = "cortex_a53";
           };
-          # Linked statically: the Paper Pro has no libevdev
-          libevdev-rmpp = pkgsLinux.pkgsCross.aarch64-multiplatform.libevdev.overrideAttrs (o: {
+          # Not on the tablet: linked statically
+          libevdev-rmpp = cross.libevdev.overrideAttrs (o: {
             dontDisableStatic = true;
           });
-          # Keyboard layouts for Yaft, linked statically; the layouts' data
-          # (xkb-data-rmpp) ships with the app.
           libxkbcommon-rmpp =
-            (pkgsLinux.pkgsCross.aarch64-multiplatform.libxkbcommon.override {
+            (cross.libxkbcommon.override {
               withWaylandTools = false;
             }).overrideAttrs
               (o: {
@@ -82,111 +167,32 @@
                 ];
                 doCheck = false;
               });
-          # The xkb layouts and the compose sequences (dead keys) Yaft loads
-          xkb-data-rmpp = pkgsLinux.runCommand "xkb-data-rmpp" { } ''
-            xkb=${pkgsLinux.xkeyboard_config}/share/X11/xkb
+          # The keyboard layouts (xkeyboard-config) and the compose sequences
+          # (dead keys, from libX11) the app loads, shipped in its xkb/
+          xkb-data-rmpp = pkgs.runCommand "xkb-data-rmpp" { } ''
+            xkb=${pkgs.xkeyboard_config}/share/X11/xkb
             mkdir -p $out/rules
             cp -rL $xkb/compat $xkb/keycodes $xkb/symbols $xkb/types $out/
             cp -L $xkb/rules/evdev $out/rules/
-            cp -L ${pkgsLinux.xorg.libX11.out}/share/X11/locale/en_US.UTF-8/Compose $out/
+            cp -L ${pkgs.xorg.libX11.out}/share/X11/locale/en_US.UTF-8/Compose $out/
           '';
-          # libudev and libsystemd come from the tablet, their headers from here
-          systemd-headers = pkgsLinux.systemd.dev;
-          inherit nix-installer;
         }
-        // lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 {
-          # LuaJIT's build needs a real 32-bit x86 host compiler
-          # (`pkgsi686Linux`), only available when building from an x86_64
-          # host.
-          koreader = pkgsArmv7.callPackage ./nix/pkgs/koreader.nix {
-            inherit (pkgs) pkgsi686Linux;
-          };
-        }
-        // lib.optionalAttrs (!isDarwin) rec {
-          rm2-toolchain = pkgsLinux.callPackage ./nix/pkgs/rm2-toolchain.nix { };
-          dev-rm2-toolchain = pkgsLinux.callPackage ./nix/pkgs/rm2-stuff.nix {
-            toolchain_root = "${rm2-toolchain}";
-            # Legacy Yocto SDK toolchain, not pkgsCross -- pkgsLinux.stdenv
-            # is still native x86_64, so override the target explicitly.
-            ghostty-vt = pkgsLinux.ghostty-vt.override {
-              zigTarget = "arm-linux-gnueabihf";
-              zigCpu = "cortex_a7";
-            };
-          };
-        }
-        // rm-emu-packages
       );
 
       devShells = forAllSystems (
         system:
         let
-          pkgs = nixpkgs.legacyPackages."${system}";
-          packages = self.packages."${system}";
-          isDarwin = pkgs.stdenv.isDarwin;
+          pkgs = pkgsFor system;
         in
         {
+          # For the emulator build and tests on the PC:
+          #   cmake -B build -G Ninja -DEMULATE=ON -DBUILD_TESTS=ON
           default = pkgs.mkShell {
-            hardeningDisable = [ "all" ];
-            inputsFrom = [ packages.default ];
-            packages = with pkgs; [
-              clang-tools
-              libllvm
-              lldb
-            ];
+            inputsFrom = [ self.packages.${system}.emulator ];
+            packages = [ pkgs.clang-tools ];
+            GHOSTTY_VT_PREFIX = "${pkgs.ghostty-vt}";
           };
-        }
-        // nixpkgs.lib.optionalAttrs (!isDarwin) {
-          rm2-kernel = pkgs.mkShell {
-            inputsFrom = [ pkgs.linux ];
-            packages = [
-              packages.rm2-toolchain
-              pkgs.libyaml
-            ];
-            shellHook = ''
-              source "${packages.rm2-toolchain}/environment-setup-cortexa7hf-neon-remarkable-linux-gnueabi"
-            '';
-          };
-        }
-      );
-
-      nixosModules.default = ./nix/modules/remarkable.nix;
-
-      nixosConfigurations = rec {
-        example = nixpkgs.lib.nixosSystem {
-          modules = [
-            self.nixosModules.default
-            ./nix/template/config.nix
-          ];
-        };
-        inherit (example.config.system.build) vm-config;
-
-        darwin = nixpkgs.lib.nixosSystem {
-          modules = [
-            self.nixosModules.default
-            ./nix/template/config.nix
-            {
-              virtualisation.host.pkgs = nixpkgs.legacyPackages."aarch64-darwin";
-              nixpkgs.buildPlatform = "aarch64-linux";
-            }
-          ];
-
-        };
-      };
-
-      templates.default = {
-        path = ./nix/template;
-        description = "reMarkable 2 NixOS config flake";
-      };
-
-      checks = forAllSystems (
-        system:
-        import ./nix/tests {
-          inherit (nixpkgs) lib;
-          pkgs = nixpkgs.legacyPackages."${system}";
-          rm2-stuff = self.packages."${system}".default;
-          buildPlatform = mkLinux system;
         }
       );
     };
-
 }

@@ -1,6 +1,9 @@
 # Prebuilt libghostty-vt (zig, not CMake) -- prefix supplied by
 # nix/pkgs/ghostty-vt.nix via -DGHOSTTY_VT_PREFIX, or point it at a manual
 # `zig build -Demit-lib-vt --prefix <dir>` output for local iteration.
+if(NOT GHOSTTY_VT_PREFIX AND DEFINED ENV{GHOSTTY_VT_PREFIX})
+  set(GHOSTTY_VT_PREFIX "$ENV{GHOSTTY_VT_PREFIX}")
+endif()
 if(GHOSTTY_VT_PREFIX)
   add_library(ghostty-vt STATIC IMPORTED GLOBAL)
   set_target_properties(
@@ -15,13 +18,13 @@ endif()
 # Pin the same commit as nix/pkgs/ghostty-vt.nix so both paths agree.
 find_program(GHOSTTY_VT_ZIG_EXECUTABLE zig REQUIRED)
 
-# When cross-compiling for the rM2 (see cmake/rm-toolchain.cmake and the
-# toltec toolchain), zig needs telling explicitly -- it can't infer a target
-# from the C toolchain. Mirrors nix/pkgs/ghostty-vt.nix's zigTarget/zigCpu.
+# When cross-compiling for the Paper Pro family, zig needs telling
+# explicitly -- it can't infer a target from the C toolchain. Mirrors the
+# flake's ghostty-vt-rmpp.
 set(_ghostty_vt_zig_flags "")
-if(CMAKE_CROSSCOMPILING AND CMAKE_SYSTEM_PROCESSOR MATCHES "^arm")
-  list(APPEND _ghostty_vt_zig_flags "-Dtarget=arm-linux-gnueabihf"
-       "-Dcpu=cortex_a7")
+if(CMAKE_CROSSCOMPILING AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)")
+  list(APPEND _ghostty_vt_zig_flags "-Dtarget=aarch64-linux-gnu"
+       "-Dcpu=cortex_a53")
 endif()
 set(GHOSTTY_ZIG_BUILD_FLAGS "${_ghostty_vt_zig_flags}" CACHE STRING "" FORCE)
 

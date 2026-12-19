@@ -47,7 +47,7 @@ struct YaftConfigAndError {
 std::filesystem::path
 getConfigPath();
 
-/// Load the config from the `~/.config/yaft/config.toml` location.
+/// Load the config from the `~/.config/reterm/config.toml` location.
 YaftConfigAndError
 loadConfig(const std::filesystem::path& path);
 

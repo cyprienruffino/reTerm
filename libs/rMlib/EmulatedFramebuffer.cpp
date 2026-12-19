@@ -277,7 +277,7 @@ FrameBuffer::open(std::optional<Size> requestedSize) {
   }
 #endif
 
-  return FrameBuffer(FrameBuffer::rM2Stuff, unistdpp::FD(emulated_fd), canvas);
+  return FrameBuffer(FrameBuffer::Emulated, unistdpp::FD(emulated_fd), canvas);
 }
 
 void

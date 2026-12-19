@@ -289,7 +289,7 @@ TEST_CASE("inotify", "[yaft][ui]") {
   auto yaft = ctx.findByType<Yaft>();
   REQUIRE_THAT(yaft, ctx.matchesGolden("yaft-new.png"));
 
-  std::ofstream cfgOfs(tmp.dir / ".config" / "yaft" / "config.toml");
+  std::ofstream cfgOfs(tmp.dir / ".config" / "reterm" / "config.toml");
   cfgOfs << "rotation = \"inverted\"";
   cfgOfs.close();
 

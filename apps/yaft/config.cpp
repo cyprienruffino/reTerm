@@ -134,7 +134,7 @@ getConfigPath() {
       home = "/home/root";
     }
 
-    return std::filesystem::path(home) / ".config" / "yaft";
+    return std::filesystem::path(home) / ".config" / "reterm";
   }();
 
   return configDir / "config.toml";

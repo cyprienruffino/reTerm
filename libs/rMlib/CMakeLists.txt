@@ -30,9 +30,11 @@ target_link_libraries(
   PRIVATE thick stb
   PUBLIC utf8cpp tl::expected unistdpp)
 
-# If not emulating, or emulating uinput, link in udev, evdev and linux headers.
+# If not emulating, or emulating uinput, link in udev and evdev.
 if(NOT EMULATE OR EMULATE_UINPUT)
-  target_link_libraries(${PROJECT_NAME} PRIVATE Evdev::Static udev linux::mxcfb)
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
+  target_link_libraries(${PROJECT_NAME} PRIVATE Evdev::Static PkgConfig::UDEV)
 endif()
 
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_17)

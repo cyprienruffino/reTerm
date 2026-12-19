@@ -13,13 +13,10 @@ struct UpdateRegion;
 
 namespace rmlib::fb {
 
-// Waveform ints that match rm2 'actual' updates
+// E-ink waveforms, from the fastest (A2, black and white) to the cleanest
+// (GC16). Under AppLoad they become qtfb's refresh modes.
 enum class Waveform { DU = 0, GC16 = 1, GC16Fast = 2, A2 = 3 };
 
-// Bit layout matches vendor/linux/rm2.h's RM2UpdateFlags, and in turn
-// swtcon.h's own UpdateFlags (checked by static_assert in FrameBuffer.cpp)
-// - kept as its own dependency-free type here since this header must build
-// under EMULATE, without linux::mxcfb.
 enum UpdateFlags {
   None = 0,
   Sync = 1,     // block until the update completes
@@ -27,7 +24,9 @@ enum UpdateFlags {
 };
 
 struct FrameBuffer {
-  enum Type { rM1, Shim, rM2Stuff, Qtfb }; // NOLINT
+  // Qtfb: AppLoad's shared framebuffer on the Paper Pro family. Emulated: an
+  // SDL window on a PC (EMULATE builds).
+  enum Type { Qtfb, Emulated }; // NOLINT
 
   /// Opens the framebuffer.
   static ErrorOr<FrameBuffer> open(std::optional<Size> requestedSize = {});
@@ -44,8 +43,7 @@ struct FrameBuffer {
 
   void doUpdate(Rect region, Waveform waveform, UpdateFlags flags) const;
 
-  // Submits every region as one batch (single ioctl on rM2Stuff) instead
-  // of one doUpdate() call each, so swtcon posts them all together.
+  // Submits every region, one message each.
   void doUpdates(const std::vector<UpdateRegion>& updates) const;
 
   void doUpdate(const Canvas& subCanvas,

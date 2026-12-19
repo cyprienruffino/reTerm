@@ -5,22 +5,19 @@ set(CMAKE_DISABLE_SOURCE_CHANGES ON)
 set(CMAKE_DISABLE_IN_SOURCE_BUILD ON)
 
 project(
-  rm2-stuff
-  VERSION 0.1.3
+  reTerm
+  VERSION 0.1.0
   LANGUAGES CXX C)
 
 set(CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 
 include(BuildTypes)
-include(Deploy)
-include(Packaging)
 
 set(CMAKE_CXX_STANDARD "17")
 
 add_subdirectory(vendor EXCLUDE_FROM_ALL)
 
 add_subdirectory(libs)
-add_subdirectory(tools)
 add_subdirectory(apps)
 
 option(BUILD_TESTS "Build Tests" OFF)
@@ -29,6 +26,3 @@ if(${BUILD_TESTS})
   enable_testing()
   add_subdirectory(test)
 endif()
-
-setup_cpack_ipk()
-add_opkg_targets()

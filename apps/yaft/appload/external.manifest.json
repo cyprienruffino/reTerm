@@ -1,6 +1,6 @@
 {
-  "name": "Yaft",
-  "application": "yaft",
+  "name": "reTerm",
+  "application": "reterm",
   "qtfb": true,
   "supportsRotation": true
 }

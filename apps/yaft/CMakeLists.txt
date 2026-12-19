@@ -10,10 +10,6 @@ target_include_directories(yaft_app_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(yaft_app_lib PUBLIC rMlib ghostty-vt util
                                           tomlplusplus::tomlplusplus)
 
-if(APPLE)
-  target_link_libraries(yaft_app_lib PUBLIC linux::mxcfb)
-endif()
-
 # Standard keyboard layouts for physical keyboards, where xkbcommon is
 # available (the Paper Pro build); else only the keymaps of keymap.h.
 find_package(PkgConfig)
@@ -27,27 +23,10 @@ endif()
 
 add_executable(${PROJECT_NAME} main.cpp)
 target_link_libraries(${PROJECT_NAME} PRIVATE yaft_app_lib rMlib)
+# The terminal is Yaft's; the app is reTerm
+set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME reterm)
 
 add_executable(yaft_reader reader.cpp)
 target_link_libraries(yaft_reader PRIVATE yaft_app_lib rMlib)
 
-install(
-  TARGETS ${PROJECT_NAME}
-  COMPONENT ${PROJECT_NAME}
-  DESTINATION ${OPT_PREFIX}bin)
-
-install(
-  TARGETS yaft_reader
-  COMPONENT ${PROJECT_NAME}
-  DESTINATION ${OPT_PREFIX}bin)
-
-install(
-  FILES draft/yaft.draft
-  COMPONENT ${PROJECT_NAME}
-  DESTINATION ${OPT_PREFIX}etc/draft)
-install(
-  FILES draft/yaft.png
-  COMPONENT ${PROJECT_NAME}
-  DESTINATION ${OPT_PREFIX}etc/draft/icons)
-
-add_deploy(${PROJECT_NAME})
+install(TARGETS ${PROJECT_NAME} DESTINATION bin)
