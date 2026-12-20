@@ -78,12 +78,21 @@ stdenv.mkDerivation {
     export HOME=$TMPDIR
     export ZIG_GLOBAL_CACHE_DIR=$TMPDIR/zig-cache
     zig build -Demit-lib-vt -Doptimize=ReleaseFast --system ${deps} ${lib.escapeShellArgs targetFlags} --prefix $out
-    # stdenv strips only ELF files, not archives. The archive's debug info
-    # names Zig's and the dependencies' sources: unstripped, they'd become
-    # runtime dependencies of the library, and of what links it.
-    $STRIP -S -p $out/lib/libghostty-vt.a
     runHook postBuild
   '';
 
   dontInstall = true;
+
+  # stdenv strips only ELF files, not archives. The archive's debug info
+  # names Zig's and the dependencies' sources: unstripped, they'd become
+  # runtime dependencies of the library, and of what links it. (After
+  # fixup: zig names the members by their cache paths, which strip can't
+  # extract, and fixup renames them.)
+  postFixup = ''
+    $STRIP -S -p $out/lib/libghostty-vt.a
+    if grep -q -F -e ${builtins.storeDir}/ $out/lib/libghostty-vt.a; then
+      echo "libghostty-vt.a still names store paths" >&2
+      exit 1
+    fi
+  '';
 }
