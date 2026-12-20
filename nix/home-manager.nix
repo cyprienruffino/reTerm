@@ -9,10 +9,9 @@
 # settings become ~/.config/reterm/config.toml (see the README for the
 # keys). Left empty, reTerm writes its own default file on its first start.
 #
-# reNix builds reTerm (package.nix) and the libraries it links against,
-# libghostty-vt (ghostty-vt.nix) and rMlib-Paper-Pro (rmlib-paper-pro: its
-# source, the flake's input), and installs reTerm as an AppLoad app.
-{ rmlib-paper-pro }:
+# reNix builds reTerm and the libraries it links against (packages: the
+# flake's renixPackages), and installs reTerm as an AppLoad app.
+{ packages }:
 
 { config, lib, pkgs, ... }:
 
@@ -38,11 +37,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    remarkable.packages = {
-      reterm.recipe = ../package.nix;
-      ghostty-vt = { recipe = ./ghostty-vt.nix; library = true; };
-      rmlib-paper-pro = { recipe = "${rmlib-paper-pro}/package.nix"; library = true; };
-    };
+    remarkable.packages = packages;
     remarkable.appload.apps.reterm.package = cfg.package;
     xdg.configFile."reterm/config.toml" = lib.mkIf (cfg.settings != { }) {
       source = toml.generate "reterm-config.toml" cfg.settings;

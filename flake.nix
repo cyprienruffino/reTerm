@@ -38,9 +38,17 @@
         };
       };
 
+      # What reNix builds for reTerm (remarkable.packages entries): reTerm and
+      # the libraries it links against. reNix's CI caches them.
+      renixPackages = {
+        reterm.recipe = ./package.nix;
+        ghostty-vt = { recipe = ./nix/ghostty-vt.nix; library = true; };
+        rmlib-paper-pro = { recipe = "${rmlib-paper-pro}/package.nix"; library = true; };
+      };
+
       # programs.reterm, for reNix's home-manager configurations: import it
       # alongside reNix's modules
-      homeModules.default = import ./nix/home-manager.nix { inherit rmlib-paper-pro; };
+      homeModules.default = import ./nix/home-manager.nix { packages = self.renixPackages; };
 
       packages = forAllSystems (
         system:

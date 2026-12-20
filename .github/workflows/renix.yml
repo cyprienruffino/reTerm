@@ -1,0 +1,20 @@
+# Builds this repo's reNix packages as a tablet would, and caches them in
+# reNix's binary cache (renix.cachix.org), so tablets download them: on
+# every push, and daily, to follow reNix's own changes.
+name: reNix cache
+
+on:
+  push:
+    branches: [master]
+  schedule:
+    - cron: "37 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  cache:
+    uses: cyprienruffino/reNix/.github/workflows/package.yml@master
+    with:
+      kind: flake
+      name: ""
+      url: "github:cyprienruffino/reTerm"
+    secrets: inherit
