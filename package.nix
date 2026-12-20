@@ -1,8 +1,8 @@
 # reTerm, for callPackage. Cross-compiles like any nixpkgs package: build
 # tools in nativeBuildInputs, the tablet's libraries in buildInputs.
 #
-# The AppLoad app is $out/reterm, the app's folder, with the keyboard
-# layouts (xkeyboard-config) and compose sequences (dead keys, from libX11)
+# The AppLoad app is $out, the app's folder (as reNix links it), with the
+# keyboard layouts (xkeyboard-config) and compose sequences (dead keys, from libX11)
 # it loads in xkb/. Its libraries are in the Nix store: the tablet needs Nix,
 # which reNix installs.
 #
@@ -62,7 +62,7 @@ stdenv.mkDerivation {
   # The app's folder isn't one of the folders stdenv strips by default.
   # Unstripped, its debug info would name Zig's and ghostty's sources (from
   # libghostty-vt.a), which would become runtime dependencies.
-  stripDebugList = lib.optional (!emulate) "reterm";
+  stripDebugList = lib.optional (!emulate) ".";
 
   doCheck = emulate;
   checkInputs = [ catch2_3 ];
@@ -78,7 +78,7 @@ stdenv.mkDerivation {
     else
       ''
         runHook preInstall
-        app=$out/reterm
+        app=$out
         install -Dm755 apps/yaft/reterm $app/reterm
         cp ${./apps/yaft/appload/external.manifest.json} $app/external.manifest.json
         cp ${./apps/yaft/appload/icon.png} $app/icon.png

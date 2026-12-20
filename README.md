@@ -40,7 +40,7 @@ programs.reterm.enable = true;
 reTerm is built on [rMlib-Paper-Pro](https://github.com/cyprienruffino/rMlib-Paper-Pro),
 rM2-stuff's rMlib ported to the Paper Pro family. `package.nix` is for
 `callPackage`, and reNix cross-compiles it on a PC; on an aarch64 machine,
-`nix build .#reterm` builds the app natively, in result/reterm.
+`nix build .#reterm` builds the app natively: result is the app's folder.
 
 On a PC, `nix run .#emulator` runs reTerm in an SDL window (rMlib's
 emulator), and building it runs the unit tests. For development,
