@@ -3,9 +3,8 @@
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
-    # Not published yet: the local checkout
     rmlib-paper-pro = {
-      url = "git+file:///home/cyprien/dev/rMlib-Paper-Pro";
+      url = "github:cyprienruffino/rMlib-Paper-Pro";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
