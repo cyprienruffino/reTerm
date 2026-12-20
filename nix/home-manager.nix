@@ -1,5 +1,5 @@
 # reTerm's home-manager module, for reNix (https://github.com/cyprienruffino/reNix),
-# which installs it as an AppLoad app and builds the package:
+# as the flake's homeModules.default:
 #
 #   programs.reterm = {
 #     enable = true;
@@ -8,6 +8,12 @@
 #
 # settings become ~/.config/reterm/config.toml (see the README for the
 # keys). Left empty, reTerm writes its own default file on its first start.
+#
+# reNix builds reTerm (package.nix) and the libraries it links against,
+# libghostty-vt (ghostty-vt.nix) and rMlib-Paper-Pro (rmlib-paper-pro: its
+# source, the flake's input), and installs reTerm as an AppLoad app.
+{ rmlib-paper-pro }:
+
 { config, lib, pkgs, ... }:
 
 let
@@ -19,7 +25,9 @@ in
     enable = lib.mkEnableOption "reTerm, the terminal";
     package = lib.mkOption {
       type = lib.types.package;
-      description = "reTerm's app folder, as a package (reNix sets its own build)";
+      default = config.remarkable.packages.reterm.package;
+      defaultText = lib.literalMD "reNix's build of package.nix";
+      description = "reTerm's app folder, as a package";
     };
     settings = lib.mkOption {
       type = toml.type;
@@ -30,6 +38,11 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    remarkable.packages = {
+      reterm.recipe = ../package.nix;
+      ghostty-vt = { recipe = ./ghostty-vt.nix; library = true; };
+      rmlib-paper-pro = { recipe = "${rmlib-paper-pro}/package.nix"; library = true; };
+    };
     remarkable.appload.apps.reterm.package = cfg.package;
     xdg.configFile."reterm/config.toml" = lib.mkIf (cfg.settings != { }) {
       source = toml.generate "reterm-config.toml" cfg.settings;

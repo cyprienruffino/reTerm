@@ -38,9 +38,9 @@
         };
       };
 
-      # programs.reterm, for reNix's home-manager configurations (reNix
-      # includes it in its own modules)
-      homeModules.default = ./nix/home-manager.nix;
+      # programs.reterm, for reNix's home-manager configurations: import it
+      # alongside reNix's modules
+      homeModules.default = import ./nix/home-manager.nix { inherit rmlib-paper-pro; };
 
       packages = forAllSystems (
         system:

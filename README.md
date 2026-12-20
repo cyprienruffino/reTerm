@@ -32,7 +32,18 @@ It needs [xovi](https://github.com/asivery/xovi) and AppLoad on the tablet.
 It's a Nix package: its libraries and keyboard layouts are in the Nix
 store, so the tablet needs Nix. [reNix](https://github.com/cyprienruffino/reNix)
 installs Nix on the tablet and reTerm with it, through reTerm's
-home-manager module ([nix/home-manager.nix](nix/home-manager.nix)):
+home-manager module ([nix/home-manager.nix](nix/home-manager.nix)). In your
+config's flake inputs:
+
+```nix
+reterm = {
+  url = "github:cyprienruffino/reTerm";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+```
+
+with `reterm.homeModules.default` next to reNix's in its modules, and in its
+home-manager configuration:
 
 ```nix
 programs.reterm = {
