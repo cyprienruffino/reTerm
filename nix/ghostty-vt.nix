@@ -1,17 +1,18 @@
-# libghostty-vt (ghostty's embeddable terminal-state library), built via
-# `zig build` -- see nix/overlays/ghostty-vt.nix for how it's wired up.
+# libghostty-vt (ghostty's embeddable terminal-state library), built with
+# `zig build` for stdenv.hostPlatform, as a static library: for callPackage.
+# Zig cross-compiles itself, so cross-compiling it needs nothing more.
 {
   lib,
   stdenv,
-  zig,
+  zig_0_16,
   callPackage,
   fetchFromGitHub,
-  # Override when stdenv.hostPlatform doesn't match the real target (e.g.
-  # dev-rm2-toolchain's native-zig arm cross-compile).
+  # Override when stdenv.hostPlatform doesn't match the real target
   zigTarget ? null,
   # zig defaults -Dcpu to the *build machine's* native CPU, which can crash
-  # elsewhere (e.g. AVX-512 on CI runners, nixpkgs#169461/#185644).
-  zigCpu ? "baseline",
+  # elsewhere (e.g. AVX-512 on CI runners, nixpkgs#169461/#185644). On
+  # aarch64, the tablets' Cortex-A53 (the Move's A55 runs its code too).
+  zigCpu ? if stdenv.hostPlatform.isAarch64 then "cortex_a53" else "baseline",
 }:
 let
   hostPlatform = stdenv.hostPlatform;
@@ -60,7 +61,7 @@ let
   # zon2nix-generated lock file turning zig's package-manager deps into
   # individually content-addressed fetches, avoiding network access in-build.
   deps = callPackage "${ghosttySrc}/build.zig.zon.nix" {
-    zig_0_16 = zig;
+    zig_0_16 = zig_0_16;
     name = "ghostty-vt-deps";
   };
 in
@@ -69,7 +70,7 @@ stdenv.mkDerivation {
   version = "0-unstable-2026-08-17";
   src = ghosttySrc;
 
-  nativeBuildInputs = [ zig ];
+  nativeBuildInputs = [ zig_0_16 ];
   dontConfigure = true;
 
   buildPhase = ''

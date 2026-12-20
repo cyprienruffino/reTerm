@@ -2,23 +2,44 @@
   "nodes": {
     "nixpkgs": {
       "locked": {
-        "lastModified": 1778003029,
-        "narHash": "sha256-q/nkKLDtHIyLjZpKhWk3cSK5IYsFqtMd6UtXF3ddjgA=",
-        "owner": "NixOS",
+        "lastModified": 1797616968,
+        "narHash": "sha256-pv6XUMHcBT2kuCpkmNAsArwMfWVDijc7woXOC/LqjFI=",
+        "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "0c88e1f2bdb93d5999019e99cb0e61e1fe2af4c5",
+        "rev": "048a61b1bf7f1d58f3103da0f7f4b2da8e5c261c",
         "type": "github"
       },
       "original": {
-        "owner": "NixOS",
-        "ref": "nixos-25.11",
+        "owner": "nixos",
+        "ref": "nixos-26.05",
         "repo": "nixpkgs",
         "type": "github"
       }
     },
+    "rmlib-paper-pro": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797769058,
+        "narHash": "sha256-imgdD4LKhjKSHuabCwSWMOJlT9n55H0vcDRE6SFK+q4=",
+        "ref": "refs/heads/master",
+        "rev": "b0544864fea4565e69def5d130f70522b6ece521",
+        "revCount": 153,
+        "type": "git",
+        "url": "file:///home/cyprien/dev/rMlib-Paper-Pro"
+      },
+      "original": {
+        "type": "git",
+        "url": "file:///home/cyprien/dev/rMlib-Paper-Pro"
+      }
+    },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "rmlib-paper-pro": "rmlib-paper-pro"
       }
     }
   },

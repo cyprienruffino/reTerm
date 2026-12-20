@@ -37,20 +37,18 @@ installs Nix on the tablet and reTerm with it:
 programs.reterm.enable = true;
 ```
 
-To build it by itself, for aarch64 (on the tablet, or on a PC natively or
-under QEMU):
+reTerm is built on [rMlib-Paper-Pro](https://github.com/cyprienruffino/rMlib-Paper-Pro),
+rM2-stuff's rMlib ported to the Paper Pro family. `package.nix` is for
+`callPackage`, and reNix cross-compiles it on a PC; on an aarch64 machine,
+`nix build .#reterm` builds the app natively, in result/reterm.
 
-```sh
-nix build .#packages.aarch64-linux.reterm   # the app, in result/reterm
-```
-
-On a PC, `nix run .#emulator` runs reTerm in an SDL window, and building it
-runs the unit tests. For development, `nix develop` gives the emulator's
-dependencies:
+On a PC, `nix run .#emulator` runs reTerm in an SDL window (rMlib's
+emulator), and building it runs the unit tests. For development,
+`nix develop` gives the emulator's dependencies:
 
 ```sh
 nix develop
-cmake -B build -G Ninja -DEMULATE=ON -DBUILD_TESTS=ON
+cmake -B build -G Ninja -DBUILD_TESTS=ON
 cmake --build build && ctest --test-dir build
 ```
 
@@ -91,12 +89,12 @@ repeat-rate = 25
 The code keeps rM2-stuff's layout, so fixes from upstream still apply:
 
 - [apps/yaft](apps/yaft): the terminal.
-- [libs/rMlib](libs/rMlib): rM2-stuff's UI library, here with AppLoad's qtfb
-  (drawing, touch, pen, rotation) and rMlib's SDL emulator; its rM1/rM2
-  framebuffer paths are gone.
-- [libs/unistdpp](libs/unistdpp): Unix wrappers.
-- [vendor](vendor): build glue and small bundled libraries.
-- [test/unit](test/unit): rMlib's, unistdpp's and Yaft's unit tests.
+- [cmake/ghostty-vt](cmake/ghostty-vt): libghostty-vt, prebuilt by Nix
+  ([nix/ghostty-vt.nix](nix/ghostty-vt.nix)) or built with zig.
+- [test/unit](test/unit): Yaft's unit tests.
+
+rMlib and unistdpp, rM2-stuff's UI library and Unix wrappers, are
+rMlib-Paper-Pro's now.
 
 ## Credits and licences
 
@@ -104,13 +102,11 @@ reTerm is free software under the **GNU General Public License, version 3**
 ([LICENSE](LICENSE)), the licence of rM2-stuff it's derived from.
 
 - **[rM2-stuff](https://github.com/timower/rM2-stuff)**, © Timothy Werquin
-  and contributors, GPL-3.0: Yaft, rMlib, unistdpp and the build glue are
-  theirs. The git history from rM2-stuff is kept: `git log` shows who wrote
+  and contributors, GPL-3.0: Yaft and the build glue are theirs, and rMlib
+  (rMlib-Paper-Pro's), which reTerm links against. The git history from rM2-stuff is kept: `git log` shows who wrote
   what.
 - **[yaft](https://github.com/uobikiemukot/yaft)**, © 2012 haru, MIT: the
   terminal Yaft started from ([LICENSES/MIT-yaft.txt](LICENSES/MIT-yaft.txt)).
-- **[AppLoad](https://github.com/asivery/rm-appload)**, © asivery, GPL-3.0:
-  [Qtfb.h](libs/rMlib/include/Qtfb.h) mirrors its qtfb protocol.
 
 **Changes.** reTerm is a modified version of rM2-stuff's Yaft, from December
 2026 on: AppLoad's qtfb support in rMlib, following the screen's rotation,
@@ -128,10 +124,6 @@ whose text is in [LICENSES](LICENSES) and in the app's directory:
 | [toml++](https://github.com/marzer/tomlplusplus) | MIT |
 | [utfcpp](https://github.com/nemtrif/utfcpp) | BSL-1.0 |
 | [tl::expected](https://github.com/TartanLlama/expected) | CC0-1.0 |
-| [stb](https://github.com/nothings/stb) | MIT or public domain |
-| [Noto Sans Mono](https://notofonts.github.io) | SIL OFL 1.1 |
-| [libevdev](https://www.freedesktop.org/wiki/Software/libevdev/) | MIT |
-| [libxkbcommon](https://xkbcommon.org) | MIT and similar |
 | [xkeyboard-config](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config) (layouts) | MIT/X11 and similar |
 | [libX11](https://gitlab.freedesktop.org/xorg/lib/libx11)'s Compose table (dead keys) | MIT/X11 and similar |
 

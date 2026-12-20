@@ -15,6 +15,14 @@ extern bool haveKeyboard;
 
 const std::filesystem::path assets_path = ASSETS_PATH;
 
+// The emulator draws offscreen in tests: no SDL window (none in a build
+// sandbox)
+extern bool rmlibDisableWindow; // NOLINT
+inline const bool rmlib_disable_window_on_start = [] {
+  rmlibDisableWindow = true;
+  return true;
+}();
+
 using Finder = std::function<bool(const rmlib::RenderObject*)>;
 
 template<typename RO = rmlib::RenderObject>
@@ -73,7 +81,8 @@ struct TestContext : rmlib::AppContext {
   static TestContext make(bool keyboardAttached = false) {
     haveKeyboard = keyboardAttached;
 
-    auto appCtx = AppContext::makeContext();
+    // The size the reference images (assets/) were made at
+    auto appCtx = AppContext::makeContext(rmlib::Size{ 1404, 1872 });
     REQUIRE(appCtx.has_value());
     return TestContext(std::move(*appCtx));
   }

@@ -1,6 +1,5 @@
-cmake_minimum_required(VERSION 3.19)
+cmake_minimum_required(VERSION 3.21)
 
-# Prevent in source builds
 set(CMAKE_DISABLE_SOURCE_CHANGES ON)
 set(CMAKE_DISABLE_IN_SOURCE_BUILD ON)
 
@@ -10,19 +9,20 @@ project(
   LANGUAGES CXX C)
 
 set(CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
-
 include(BuildTypes)
+set(CMAKE_CXX_STANDARD 17)
 
-set(CMAKE_CXX_STANDARD "17")
+option(BUILD_TESTS "Build the unit tests (against rMlib's emulator)" OFF)
 
-add_subdirectory(vendor EXCLUDE_FROM_ALL)
+# rMlib-Paper-Pro: the device, or its emulator, as it was built
+find_package(rMlib-Paper-Pro REQUIRED)
+find_package(utf8cpp REQUIRED)
+find_package(tomlplusplus REQUIRED)
+add_subdirectory(cmake/ghostty-vt)
 
-add_subdirectory(libs)
-add_subdirectory(apps)
+add_subdirectory(apps/yaft)
 
-option(BUILD_TESTS "Build Tests" OFF)
-if(${BUILD_TESTS})
+if(BUILD_TESTS)
   include(CTest)
-  enable_testing()
-  add_subdirectory(test)
+  add_subdirectory(test/unit)
 endif()

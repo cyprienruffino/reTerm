@@ -5,6 +5,8 @@
 #include <filesystem>
 #include <toml++/toml.h>
 
+#include <fstream>
+
 namespace {
 constexpr std::string_view default_config = R"(
 # Layout of the virtual keyboard.
