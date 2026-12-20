@@ -78,6 +78,10 @@ stdenv.mkDerivation {
     export HOME=$TMPDIR
     export ZIG_GLOBAL_CACHE_DIR=$TMPDIR/zig-cache
     zig build -Demit-lib-vt -Doptimize=ReleaseFast --system ${deps} ${lib.escapeShellArgs targetFlags} --prefix $out
+    # stdenv strips only ELF files, not archives. The archive's debug info
+    # names Zig's and the dependencies' sources: unstripped, they'd become
+    # runtime dependencies of the library, and of what links it.
+    $STRIP -S -p $out/lib/libghostty-vt.a
     runHook postBuild
   '';
 
