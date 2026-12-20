@@ -31,11 +31,18 @@ It needs [xovi](https://github.com/asivery/xovi) and AppLoad on the tablet.
 
 It's a Nix package: its libraries and keyboard layouts are in the Nix
 store, so the tablet needs Nix. [reNix](https://github.com/cyprienruffino/reNix)
-installs Nix on the tablet and reTerm with it:
+installs Nix on the tablet and reTerm with it, through reTerm's
+home-manager module ([nix/home-manager.nix](nix/home-manager.nix)):
 
 ```nix
-programs.reterm.enable = true;
+programs.reterm = {
+  enable = true;
+  settings = { keymap = "auto"; auto-refresh = 1024; };  # its config.toml
+};
 ```
+
+`settings` become `~/.config/reterm/config.toml` ([Config](#config)).
+Without them, reTerm writes its own default config on its first start.
 
 reTerm is built on [rMlib-Paper-Pro](https://github.com/cyprienruffino/rMlib-Paper-Pro),
 rM2-stuff's rMlib ported to the Paper Pro family. `package.nix` is for
@@ -92,6 +99,8 @@ The code keeps rM2-stuff's layout, so fixes from upstream still apply:
 - [cmake/ghostty-vt](cmake/ghostty-vt): libghostty-vt, prebuilt by Nix
   ([nix/ghostty-vt.nix](nix/ghostty-vt.nix)) or built with zig.
 - [test/unit](test/unit): Yaft's unit tests.
+- [package.nix](package.nix) and [nix/](nix): the Nix package, and
+  `programs.reterm`, the home-manager module.
 
 rMlib and unistdpp, rM2-stuff's UI library and Unix wrappers, are
 rMlib-Paper-Pro's now.

@@ -38,6 +38,10 @@
         };
       };
 
+      # programs.reterm, for reNix's home-manager configurations (reNix
+      # includes it in its own modules)
+      homeModules.default = ./nix/home-manager.nix;
+
       packages = forAllSystems (
         system:
         let
