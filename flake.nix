@@ -1,8 +1,7 @@
 {
   description = "reTerm: a terminal for the reMarkable Paper Pro family, as an AppLoad app";
 
-  # The tablet runs the binaries against its own glibc, which must not be
-  # older than this nixpkgs': 25.11 has glibc 2.40, reMarkable OS 3.29 has 2.43.
+  # reNix makes this input follow its own nixpkgs
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
 
   outputs =
@@ -46,15 +45,13 @@
         system:
         let
           pkgs = pkgsFor system;
-          cross = pkgs.pkgsCross.aarch64-multiplatform;
           sources = fetchedSources pkgs;
-        in
-        rec {
-          # The AppLoad app, for the Paper Pro family: result/reterm is the
-          # directory to copy to ~/xovi/exthome/appload/ on the tablet.
-          default = reterm;
-
-          reterm = cross.stdenv.mkDerivation {
+          all = rec {
+          # The AppLoad app, for the Paper Pro family (aarch64): result/reterm
+          # is the app's folder. Its libraries and keyboard layouts are in
+          # the Nix store, like any Nix package's, so the tablet needs Nix:
+          # reNix installs it.
+          reterm = pkgs.stdenv.mkDerivation {
             pname = "reterm";
             version = "0.1.0";
             inherit src;
@@ -66,11 +63,9 @@
               pkgs.xxd
             ];
             buildInputs = [
-              libevdev-rmpp
-              libxkbcommon-rmpp
-              # Only to link against: the tablet's own libudev is used at
-              # runtime (same soname and API).
-              cross.libudev-zero
+              pkgs.libevdev
+              pkgs.libxkbcommon
+              pkgs.udev
             ];
 
             cmakeFlags = [
@@ -79,16 +74,6 @@
               "-DFETCHCONTENT_SOURCE_DIR_UTFCPP=${sources.utfcpp}"
               "-DGHOSTTY_VT_PREFIX=${ghostty-vt-rmpp}"
             ];
-            # The tablet's dynamic linker, not the Nix store's; libstdc++ and
-            # libgcc linked in, so only the tablet's glibc is needed.
-            preConfigure = ''
-              cmakeFlagsArray+=("-DCMAKE_EXE_LINKER_FLAGS=-Wl,--dynamic-linker=/lib/ld-linux-aarch64.so.1 -static-libstdc++ -static-libgcc")
-            '';
-            # No Nix store paths in the binary
-            NIX_DONT_SET_RPATH_FOR_BUILD = 1;
-            NIX_DONT_SET_RPATH = 1;
-            NIX_NO_SELF_RPATH = 1;
-            dontPatchELF = true;
 
             ninjaFlags = [ "yaft" ];
             installPhase = ''
@@ -96,15 +81,12 @@
               app=$out/reterm
               mkdir -p $app
               install -m755 apps/yaft/reterm $app/reterm
-              $STRIP $app/reterm
               cp $src/apps/yaft/appload/external.manifest.json $src/apps/yaft/appload/icon.png $app/
-              cp -r ${xkb-data-rmpp} $app/xkb
+              cp -r ${xkb-data} $app/xkb
               cp -r $src/LICENSE $src/LICENSES $app/
               chmod -R u+w $app
               runHook postInstall
             '';
-            # The tablet's interpreter isn't in the build sandbox
-            dontFixup = true;
           };
 
           # reTerm on a PC, in an SDL window (rMlib's emulator), with the
@@ -143,40 +125,25 @@
             zigTarget = "aarch64-linux-gnu";
             zigCpu = "cortex_a53";
           };
-          # Not on the tablet: linked statically
-          libevdev-rmpp = cross.libevdev.overrideAttrs (o: {
-            dontDisableStatic = true;
-          });
-          libxkbcommon-rmpp =
-            (cross.libxkbcommon.override {
-              withWaylandTools = false;
-            }).overrideAttrs
-              (o: {
-                outputs = [
-                  "out"
-                  "dev"
-                ];
-                mesonFlags = [
-                  "-Ddefault_library=static"
-                  "-Denable-x11=false"
-                  "-Denable-wayland=false"
-                  "-Denable-xkbregistry=false"
-                  "-Denable-docs=false"
-                  "-Denable-tools=false"
-                  "-Denable-bash-completion=false"
-                ];
-                doCheck = false;
-              });
           # The keyboard layouts (xkeyboard-config) and the compose sequences
           # (dead keys, from libX11) the app loads, shipped in its xkb/
-          xkb-data-rmpp = pkgs.runCommand "xkb-data-rmpp" { } ''
+          xkb-data = pkgs.runCommand "reterm-xkb-data" { } ''
             xkb=${pkgs.xkeyboard_config}/share/X11/xkb
             mkdir -p $out/rules
             cp -rL $xkb/compat $xkb/keycodes $xkb/symbols $xkb/types $out/
             cp -L $xkb/rules/evdev $out/rules/
-            cp -L ${pkgs.xorg.libX11.out}/share/X11/locale/en_US.UTF-8/Compose $out/
+            cp -L ${(pkgs.libx11 or pkgs.xorg.libX11).out}/share/X11/locale/en_US.UTF-8/Compose $out/
           '';
-        }
+          };
+        in
+        # The app is for the tablets; on a PC, only the emulator
+        if system == "aarch64-linux" then
+          all // { default = all.reterm; }
+        else
+          {
+            inherit (all) emulator;
+            default = all.emulator;
+          }
       );
 
       devShells = forAllSystems (

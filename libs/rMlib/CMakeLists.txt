@@ -34,7 +34,7 @@ target_link_libraries(
 if(NOT EMULATE OR EMULATE_UINPUT)
   find_package(PkgConfig REQUIRED)
   pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
-  target_link_libraries(${PROJECT_NAME} PRIVATE Evdev::Static PkgConfig::UDEV)
+  target_link_libraries(${PROJECT_NAME} PRIVATE Evdev::Dynamic PkgConfig::UDEV)
 endif()
 
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_17)

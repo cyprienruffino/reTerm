@@ -29,17 +29,20 @@ It needs [xovi](https://github.com/asivery/xovi) and AppLoad on the tablet.
 
 ## Building and installing
 
-With [Nix](https://nixos.org):
+It's a Nix package: its libraries and keyboard layouts are in the Nix
+store, so the tablet needs Nix. [reNix](https://github.com/cyprienruffino/reNix)
+installs Nix on the tablet and reTerm with it:
 
-```sh
-nix build                      # the app, in result/reterm
-scp -r result/reterm root@10.11.99.1:/home/root/xovi/exthome/appload/
+```nix
+programs.reterm.enable = true;
 ```
 
-then tap Reload in AppLoad's menu. The build needs no tablet: the binary
-links against the Paper Pro's dynamic linker and glibc (nixpkgs 25.11's glibc
-2.40 is older than reMarkable OS 3.29's 2.43), libstdc++ and the other
-libraries are linked in, and libudev is the tablet's own.
+To build it by itself, for aarch64 (on the tablet, or on a PC natively or
+under QEMU):
+
+```sh
+nix build .#packages.aarch64-linux.reterm   # the app, in result/reterm
+```
 
 On a PC, `nix run .#emulator` runs reTerm in an SDL window, and building it
 runs the unit tests. For development, `nix develop` gives the emulator's
