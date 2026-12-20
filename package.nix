@@ -59,6 +59,11 @@ stdenv.mkDerivation {
     (lib.cmakeBool "BUILD_TESTS" emulate)
   ];
 
+  # The app's folder isn't one of the folders stdenv strips by default.
+  # Unstripped, its debug info would name Zig's and ghostty's sources (from
+  # libghostty-vt.a), which would become runtime dependencies.
+  stripDebugList = lib.optional (!emulate) "reterm";
+
   doCheck = emulate;
   checkInputs = [ catch2_3 ];
 
