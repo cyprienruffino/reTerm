@@ -60,7 +60,11 @@ let
 
   # zon2nix-generated lock file turning zig's package-manager deps into
   # individually content-addressed fetches, avoiding network access in-build.
-  deps = callPackage "${ghosttySrc}/build.zig.zon.nix" {
+  # Ghostty's build.zig.zon.nix at ghosttySrc's rev, copied here: importing
+  # it from ghosttySrc would make evaluating this need ghosttySrc, fetched by
+  # an aarch64 build that a PC deploying can't run. Copy it again when
+  # bumping the rev.
+  deps = callPackage ./ghostty-build.zig.zon.nix {
     zig_0_16 = zig_0_16;
     name = "ghostty-vt-deps";
   };
