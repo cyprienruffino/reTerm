@@ -84,6 +84,10 @@ private:
   void checkLandscape(rmlib::AppContext& ctx);
   void updateXkb(rmlib::AppContext& ctx);
   void readInotify(rmlib::AppContext& ctx) const;
+  void reapChildren(rmlib::AppContext& ctx);
+  void setupWayland(rmlib::AppContext& ctx);
+  void listenWayland(rmlib::AppContext& ctx);
+  void startCompositor(rmlib::AppContext& ctx);
 
   std::unique_ptr<Terminal> term;
   rmlib::TimerHandle pogoTimer;
@@ -95,6 +99,14 @@ private:
   rmlib::FdHandle inotifyFdHandle;
   rmlib::FdHandle termFdHandle;
   rmlib::FdHandle stdinFdHandle;
+  rmlib::FdHandle sigFdHandle;
+
+  pid_t shellPid = -1;
+  // remarkable-wayland, while GUI apps have the window
+  pid_t compositorPid = -1;
+  unistdpp::FD waylandSocket;
+  std::string waylandPath;
+  rmlib::FdHandle waylandFdHandle;
 
   YaftConfig config;
   rmlib::Rotation rotation = rmlib::Rotation::None;

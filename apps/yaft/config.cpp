@@ -33,6 +33,10 @@ auto-refresh = 1024
 repeat-delay = 600
 # Repeat rate in chars per second.
 repeat-rate = 25
+
+# remarkable-wayland's path, to run GUI (Wayland) apps from the shell: an
+# app started here takes the window until it quits. Empty: no Wayland.
+wayland = ""
 )";
 
 void
@@ -109,6 +113,7 @@ getConfig(const toml::table& input) {
   parseValue(errors, cfg.autoRefresh, tbl, "auto-refresh");
   parseValue(errors, cfg.repeatDelay, tbl, "repeat-delay");
   parseValue(errors, cfg.repeatRate, tbl, "repeat-rate");
+  parseValue(errors, cfg.wayland, tbl, "wayland");
 
   if (!tbl.empty()) {
     for (const auto& [key, _] : tbl) {

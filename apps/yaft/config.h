@@ -30,6 +30,10 @@ struct YaftConfig {
   // Key repeat rate in chars / sec.
   int repeatRate = 25;
 
+  // remarkable-wayland, to run GUI apps from the shell: they take the
+  // window until they quit. Empty: no Wayland.
+  std::string wayland;
+
   static YaftConfig getDefault();
 };
 

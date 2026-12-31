@@ -24,6 +24,10 @@ code is theirs: see [Credits and licences](#credits-and-licences).
   with the app, dead keys and AltGr included. Keys follow that standard PC
   layout where it differs from the folio's legends (a French folio's £ key
   types `*`, and `£` is Shift+`$`).
+- GUI apps started in the shell open in reTerm's window, with
+  [remarkable-wayland](https://github.com/cyprienruffino/remarkable-wayland)
+  (the `wayland` setting, which remarkable-wayland's module sets): reTerm
+  hands the window over until the last app quits.
 
 It needs [xovi](https://github.com/asivery/xovi) and AppLoad on the tablet.
 
@@ -100,6 +104,10 @@ auto-refresh = 1024
 repeat-delay = 600
 # Repeat rate in chars per second.
 repeat-rate = 25
+
+# remarkable-wayland's path, to run GUI (Wayland) apps from the shell: an
+# app started here takes the window until it quits. Empty: no Wayland.
+wayland = ""
 ```
 
 ## Layout of the code

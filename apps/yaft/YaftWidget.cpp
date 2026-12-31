@@ -9,8 +9,14 @@
 #include <csignal>
 #include <cstring>
 
+#include <cerrno>
+#include <fcntl.h>
 #include <sys/inotify.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
 #include <sys/wait.h>
+#include <unistd.h>
 
 #include <unistdpp/file.h>
 
@@ -19,21 +25,26 @@ using namespace rmlib;
 namespace {
 const char* termName = "xterm-256color";
 
-AppContext* globalCtx = nullptr;
+// Children's ends reach the event loop through a pipe: the shell's ends
+// reTerm, remarkable-wayland's gives the window back
+int sigPipe[2] = { -1, -1 };
 
 void
 sigHandler(int signo) {
   if (signo == SIGCHLD) {
-    if (globalCtx != nullptr) {
-      globalCtx->stop();
-    }
-    wait(nullptr);
+    int saved = errno;
+    char byte = 0;
+    (void)!write(sigPipe[1], &byte, 1);
+    errno = saved;
   }
 }
 
 void
-initSignalHandler(AppContext& ctx) {
-  globalCtx = &ctx;
+initSignalHandler() {
+  if (pipe2(sigPipe, O_CLOEXEC | O_NONBLOCK) != 0) {
+    perror("pipe2");
+    std::exit(EXIT_FAILURE);
+  }
 
   struct sigaction sigact{};
   memset(&sigact, 0, sizeof(struct sigaction));
@@ -42,7 +53,7 @@ initSignalHandler(AppContext& ctx) {
   sigaction(SIGCHLD, &sigact, nullptr);
 }
 
-bool
+pid_t
 forkAndExec(int* master,
             const char* cmd,
             char* const argv[],
@@ -59,7 +70,7 @@ forkAndExec(int* master,
 
   pid = eforkpty(master, nullptr, &ws);
   if (pid < 0) {
-    return false;
+    return -1;
   }
   if (pid == 0) { /* child */
     setenv("TERM", termName, 1);
@@ -67,7 +78,47 @@ forkAndExec(int* master,
     /* never reach here */
     exit(EXIT_FAILURE);
   }
-  return true;
+  return pid;
+}
+
+// Wayland apps started in the shell find remarkable-wayland's socket, and
+// use Wayland, drawing without OpenGL. AppLoad passes xochitl's Qt
+// settings on: they're not for these apps.
+void
+setWaylandEnv(const std::string& display) {
+  setenv("WAYLAND_DISPLAY", display.c_str(), 1);
+  if (const char* qpa = getenv("QT_QPA_PLATFORM");
+      qpa == nullptr || strcmp(qpa, "epaper") == 0) {
+    setenv("QT_QPA_PLATFORM", "wayland", 1);
+  }
+  for (const char* im : { "QT_IM_MODULES", "QT_IM_MODULE" }) {
+    if (const char* value = getenv(im);
+        value != nullptr && strcmp(value, "xochitl") == 0) {
+      unsetenv(im);
+    }
+  }
+  setenv("GDK_BACKEND", "wayland", 0);
+  setenv("GSK_RENDERER", "cairo", 0);
+  setenv("SDL_VIDEODRIVER", "wayland", 0);
+  setenv("MOZ_ENABLE_WAYLAND", "1", 0);
+  setenv("LIBGL_ALWAYS_SOFTWARE", "1", 0);
+}
+
+// Clients need a runtime directory, which AppLoad's environment lacks
+std::string
+runtimeDir() {
+  struct stat st{};
+  if (const char* dir = getenv("XDG_RUNTIME_DIR");
+      dir != nullptr && stat(dir, &st) == 0 && S_ISDIR(st.st_mode)) {
+    return dir;
+  }
+  std::string dir = "/run/user/" + std::to_string(getuid());
+  if (stat(dir.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) {
+    dir = "/tmp/reterm-" + std::to_string(getuid());
+    mkdir(dir.c_str(), 0700);
+  }
+  setenv("XDG_RUNTIME_DIR", dir.c_str(), 1);
+  return dir;
 }
 } // namespace
 
@@ -82,6 +133,9 @@ Yaft::getConfigAndError() const {
 
 YaftState::~YaftState() {
   signal(SIGCHLD, SIG_DFL);
+  if (!waylandPath.empty()) {
+    unlink(waylandPath.c_str());
+  }
 }
 
 void
@@ -116,13 +170,20 @@ YaftState::init(rmlib::AppContext& ctx, const rmlib::BuildContext& /*unused*/) {
     }
   }
 
-  initSignalHandler(ctx);
+  initSignalHandler();
+  sigFdHandle = ctx.listenFd(sigPipe[0], [this, &ctx] { reapChildren(ctx); });
 
-  if (!forkAndExec(&term->fd,
-                   getWidget().cmd,
-                   getWidget().argv,
-                   term->lines,
-                   term->cols)) {
+  // Before the shell starts: it gets the Wayland environment
+  if (!config.wayland.empty()) {
+    setupWayland(ctx);
+  }
+
+  shellPid = forkAndExec(&term->fd,
+                         getWidget().cmd,
+                         getWidget().argv,
+                         term->lines,
+                         term->cols);
+  if (shellPid < 0) {
     puts("Failed to fork!");
     std::exit(EXIT_FAILURE);
   }
@@ -155,6 +216,95 @@ YaftState::init(rmlib::AppContext& ctx, const rmlib::BuildContext& /*unused*/) {
 
   checkLandscape(ctx);
   ctx.onDeviceUpdate([this, &ctx] { modify().checkLandscape(ctx); });
+}
+
+void
+YaftState::reapChildren(rmlib::AppContext& ctx) {
+  char buf[64];
+  while (read(sigPipe[0], buf, sizeof(buf)) > 0) {
+  }
+  int status = 0;
+  pid_t pid = 0;
+  while ((pid = waitpid(-1, &status, WNOHANG)) > 0) {
+    if (pid == shellPid) {
+      ctx.stop();
+    } else if (pid == compositorPid) {
+      compositorPid = -1;
+      if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+        logTerm("reterm: remarkable-wayland failed\r\n");
+      }
+      // Clients it left waiting can't be served: turned away, or the next
+      // compositor would start for nothing
+      int client = 0;
+      while ((client = accept4(waylandSocket.fd, nullptr, nullptr,
+                               SOCK_NONBLOCK | SOCK_CLOEXEC)) >= 0) {
+        close(client);
+      }
+      ctx.resume();
+      listenWayland(ctx);
+    }
+  }
+}
+
+// GUI apps started in the shell connect to this socket. The first one
+// starts remarkable-wayland on it, in reTerm's window (AppLoad lets several
+// programs share one): reTerm hands it over, neither drawing nor reading
+// input, until the last app is gone and the compositor exits.
+void
+YaftState::setupWayland(rmlib::AppContext& ctx) {
+  const auto dir = runtimeDir();
+  const auto name = "wayland-reterm-" + std::to_string(getpid());
+  waylandPath = dir + "/" + name;
+  unlink(waylandPath.c_str());
+
+  waylandSocket =
+    unistdpp::FD(socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0));
+  sockaddr_un addr{};
+  addr.sun_family = AF_UNIX;
+  if (!waylandSocket.isValid() || waylandPath.size() >= sizeof(addr.sun_path)) {
+    logTerm("reterm: no Wayland socket\r\n");
+    waylandPath.clear();
+    return;
+  }
+  strncpy(addr.sun_path, waylandPath.c_str(), sizeof(addr.sun_path) - 1);
+  if (bind(waylandSocket.fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0 ||
+      listen(waylandSocket.fd, 16) != 0) {
+    logTerm("reterm: no Wayland socket: " + std::string(strerror(errno)) + "\r\n");
+    waylandSocket = unistdpp::FD();
+    waylandPath.clear();
+    return;
+  }
+  setWaylandEnv(name);
+  listenWayland(ctx);
+}
+
+void
+YaftState::listenWayland(rmlib::AppContext& ctx) {
+  waylandFdHandle =
+    ctx.listenFd(waylandSocket.fd, [this, &ctx] { startCompositor(ctx); });
+}
+
+void
+YaftState::startCompositor(rmlib::AppContext& ctx) {
+  // The compositor accepts the clients from now on
+  waylandFdHandle.disable();
+
+  const auto fd = std::to_string(waylandSocket.fd);
+  const pid_t pid = fork();
+  if (pid == 0) {
+    // It keeps the socket (and AppLoad's QTFB_KEY, from the environment)
+    fcntl(waylandSocket.fd, F_SETFD, 0);
+    signal(SIGCHLD, SIG_DFL);
+    execl(config.wayland.c_str(), config.wayland.c_str(), "-L", fd.c_str(), nullptr);
+    _exit(127);
+  }
+  if (pid < 0) {
+    logTerm("reterm: can't start remarkable-wayland\r\n");
+    listenWayland(ctx);
+    return;
+  }
+  compositorPid = pid;
+  ctx.suspend();
 }
 
 void
