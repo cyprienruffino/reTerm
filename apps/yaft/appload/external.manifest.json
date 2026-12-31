@@ -2,5 +2,6 @@
   "name": "reTerm",
   "application": "reterm",
   "qtfb": true,
-  "supportsRotation": true
+  "supportsRotation": true,
+  "supportsVirtualKeyboard": true
 }

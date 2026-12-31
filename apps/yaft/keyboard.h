@@ -90,6 +90,7 @@ private:
 
   void handleKeyEvent(const rmlib::input::KeyEvent& ev);
   void handleXkbKeyEvent(const rmlib::input::KeyEvent& ev);
+  void handleAppLoadKeyEvent(const rmlib::input::KeyEvent& ev);
 
   rmlib::UpdateRegion drawKey(rmlib::Point pos,
                               const KeyInfo& key,
@@ -131,4 +132,11 @@ private:
     int keyCode = -1;
     TimeSource::time_point nextRepeat;
   } xkbRepeat;
+
+  // AppLoad's on-screen keyboard: its modifiers, sent as keys
+  struct {
+    bool shift = false;
+    bool ctrl = false;
+    bool alt = false;
+  } appLoadMods;
 };

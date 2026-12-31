@@ -493,8 +493,66 @@ KeyboardRenderObject::handleXkbKeyEvent(const rmlib::input::KeyEvent& ev) {
   xkbRepeat.nextRepeat = TimeSource::now() + getWidget().params.repeatDelay;
 }
 
+// AppLoad's on-screen keyboard sends Qt keys: letters in upper case (Shift
+// is a key of its own), other characters as they are
+void
+KeyboardRenderObject::handleAppLoadKeyEvent(const rmlib::input::KeyEvent& ev) {
+  const bool press = ev.type != input::KeyEvent::Release;
+  switch (ev.keyCode) {
+    case 0x01000020: // Qt::Key_Shift
+      appLoadMods.shift = press;
+      return;
+    case 0x01000021: // Qt::Key_Control
+      appLoadMods.ctrl = press;
+      return;
+    case 0x01000023: // Qt::Key_Alt
+      appLoadMods.alt = press;
+      return;
+    default:
+      break;
+  }
+  if (!press) {
+    return;
+  }
+
+  int code = 0;
+  switch (ev.keyCode) {
+    case 0x01000000: code = Escape; break;
+    case 0x01000001: code = Tab; break;
+    case 0x01000003: code = Backspace; break;
+    case 0x01000004: // Qt::Key_Return
+    case 0x01000005: code = Enter; break;
+    case 0x01000007: code = Del; break;
+    case 0x01000010: code = Home; break;
+    case 0x01000011: code = End; break;
+    case 0x01000012: code = Left; break;
+    case 0x01000013: code = Up; break;
+    case 0x01000014: code = Right; break;
+    case 0x01000015: code = Down; break;
+    case 0x01000016: code = PageUp; break;
+    case 0x01000017: code = PageDown; break;
+    default:
+      if (ev.keyCode >= 0x01000000) {
+        std::cerr << "Unknown AppLoad key: " << ev.keyCode << "\n";
+        return;
+      }
+      code = ev.keyCode;
+  }
+
+  // Shift only changes letters: other characters come as they're typed
+  const bool letter = code < 0x80 && isalpha(code) != 0;
+  sendKeyDown(code,
+              letter && appLoadMods.shift,
+              appLoadMods.alt,
+              appLoadMods.ctrl);
+}
+
 void
 KeyboardRenderObject::handleKeyEvent(const rmlib::input::KeyEvent& ev) {
+  if (ev.source == input::KeyEvent::HostVirtual) {
+    handleAppLoadKeyEvent(ev);
+    return;
+  }
   // The keys AppLoad forwards are Qt's, which lose characters (AltGr's
   // among them): the keyboard's own device is read instead.
   if (ev.source == input::KeyEvent::Host) {

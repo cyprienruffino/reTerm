@@ -23,11 +23,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798677177,
-        "narHash": "sha256-mddRdpyzKqJsr9Y9tTZ6sCEFXZQtdPmnkqz20Jd25CE=",
+        "lastModified": 1798679848,
+        "narHash": "sha256-w6yV4dJyGVzx+Oawzb6z+HVkB7w4tD2sAnKmFAWBsRI=",
         "owner": "cyprienruffino",
         "repo": "rMlib-Paper-Pro",
-        "rev": "d4aaed7214e2ffb6a22b7a5a54a0fd6d74321bd3",
+        "rev": "94cbfc1d0f3024637a44469c54eb63728c1fb073",
         "type": "github"
       },
       "original": {
