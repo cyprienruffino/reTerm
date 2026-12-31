@@ -9,8 +9,11 @@
 
 namespace {
 constexpr std::string_view default_config = R"(
-# Layout of the virtual keyboard.
-layout = "qwerty"
+# reTerm's on-screen keyboard:
+#  * none: AppLoad's instead (the keyboard button in the title bar, shown
+#    with a swipe down from the top), which GUI apps started here use too
+#  * qwerty
+layout = "none"
 
 # Keymap for any physical keyboards:
 #  * auto: the standard layout for the language the keyboard reports

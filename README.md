@@ -14,7 +14,8 @@ code is theirs: see [Credits and licences](#credits-and-licences).
 
 - A fast terminal on the e-ink screen, with
   [libghostty](https://ghostty.org/docs/about#libghostty) for the terminal
-  emulation, an on-screen keyboard, and touch for the mouse.
+  emulation, AppLoad's on-screen keyboard (or its own), and touch for the
+  mouse.
 - It turns with the screen: AppLoad passes on xochitl's orientation (turning
   the tablet, attaching the Type Folio), and the on-screen keyboard hides in
   landscape while the folio is attached.
@@ -80,8 +81,11 @@ cmake --build build && ctest --test-dir build
 [config.cpp](apps/yaft/config.cpp). The default:
 
 ```toml
-# Layout of the virtual keyboard.
-layout = "qwerty"
+# reTerm's on-screen keyboard:
+#  * none: AppLoad's instead (the keyboard button in the title bar, shown
+#    with a swipe down from the top), which GUI apps started here use too
+#  * qwerty
+layout = "none"
 
 # Keymap for any physical keyboards:
 #  * auto: the standard layout for the language the keyboard reports

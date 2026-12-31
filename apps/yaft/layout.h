@@ -72,5 +72,8 @@ extern const Layout empty_layout;
 
 const std::initializer_list<std::pair<std::string_view, const Layout*>>
   layouts = {
+    // The first is the default: AppLoad's on-screen keyboard (its button in
+    // the window's title bar) instead of reTerm's
+    { "none", &empty_layout },
     { "qwerty", &qwerty_layout },
   };

@@ -176,6 +176,7 @@ TEST_CASE("Yaft", "[yaft][ui]") {
 
   SECTION("portrait") {
     cfgAndErr.config.rotation = rmlib::Rotation::None;
+    cfgAndErr.config.layout = &qwerty_layout;
 
     ctx.pumpWidget(Yaft(args.front(), args.data(), cfgAndErr));
     ctx.pump();
