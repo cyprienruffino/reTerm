@@ -76,7 +76,7 @@ start: the keyboard, rotation, refresh, key repeat. See
 installed, set its path in the config:
 
 ```toml
-wayland = "/home/root/xovi/exthome/appload/remarkable-wayland/bin/remarkable-wayland"
+wayland = "/home/root/.local/share/remarkable-wayland/bin/remarkable-wayland"
 ```
 
 An app started in the shell then takes reTerm's window until it quits.
