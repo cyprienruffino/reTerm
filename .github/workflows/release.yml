@@ -1,0 +1,25 @@
+# Publishing a release on GitHub attaches the app, built for the tablets, to it
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to build again
+        required: true
+
+jobs:
+  release:
+    uses: cyprienruffino/reNix-devtools/.github/workflows/renix-release.yml@main
+    with:
+      kind: flake
+      url: github:cyprienruffino/reTerm
+      tag: ${{ inputs.tag }}
+      # Self-contained: its libraries, glibc included, in its folder
+      pack: |
+        bundle-nix-app "$(out reterm)" reterm /home/root/xovi/exthome/appload/reterm
+        tar --owner=0 --group=0 -czf assets/reterm-aarch64.tar.gz reterm
+    permissions:
+      contents: write
