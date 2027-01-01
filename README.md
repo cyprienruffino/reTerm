@@ -1,44 +1,49 @@
 # reTerm
 
-A terminal for the reMarkable Paper Pro and Paper Pro Move, as an
-[AppLoad](https://github.com/asivery/rm-appload) app.
+A fast terminal for the reMarkable Paper Pro and Paper Pro Move, in an
+[AppLoad](https://github.com/asivery/rm-appload) window.
 
 reTerm is **Yaft from [timower/rM2-stuff](https://github.com/timower/rM2-stuff)**,
-by Timothy Werquin ([timower](https://github.com/timower)) and its
-contributors, extracted into its own project and ported to the Paper Pro
-family. Yaft itself started as [yaft](https://github.com/uobikiemukot/yaft)
-by haru ([uobikiemukot](https://github.com/uobikiemukot)). Almost all of the
-code is theirs: see [Credits and licences](#credits-and-licences).
+by Timothy Werquin and its contributors, ported to the Paper Pro family:
+see [Credits and licences](#credits-and-licences).
 
-## What it does
+## Features
 
-- A fast terminal on the e-ink screen, with
-  [libghostty](https://ghostty.org/docs/about#libghostty) for the terminal
-  emulation, AppLoad's on-screen keyboard (or its own), and touch for the
+- **Fast on e-ink**, with [libghostty](https://ghostty.org/docs/about#libghostty)
+  for the terminal emulation.
+- **AppLoad's on-screen keyboard**, or reTerm's own, and touch as the
   mouse.
-- It turns with the screen: AppLoad passes on xochitl's orientation (turning
-  the tablet, attaching the Type Folio), and the on-screen keyboard hides in
-  landscape while the folio is attached.
-- The Type Folio types in the standard layout of the language it reports
-  (`fr` for a French folio, `de` for a German one...), with
-  [xkbcommon](https://xkbcommon.org) and xkeyboard-config's layouts shipped
-  with the app, dead keys and AltGr included. Keys follow that standard PC
-  layout where it differs from the folio's legends (a French folio's £ key
-  types `*`, and `£` is Shift+`$`).
-- GUI apps started in the shell open in reTerm's window, with
-  [remarkable-wayland](https://github.com/cyprienruffino/remarkable-wayland)
-  (the `wayland` setting, which remarkable-wayland's module sets): reTerm
-  hands the window over until the last app quits.
+- **The Type Folio** types in the standard layout of its language (French,
+  German...), dead keys and AltGr included.
+- **Rotation**: it turns with the screen.
+- **GUI apps** started in the shell open in reTerm's window, with
+  [remarkable-wayland](https://github.com/cyprienruffino/remarkable-wayland),
+  until they quit.
 
-It needs [xovi](https://github.com/asivery/xovi) and AppLoad on the tablet.
+## Install
 
-## Building and installing
+You need a tablet in developer mode, with
+[xovi](https://github.com/asivery/xovi) and AppLoad. The easiest way to get
+them is [Vellum](https://github.com/vellum-dev/vellum-cli):
+`vellum add appload`.
 
-It's a Nix package: its libraries and keyboard layouts are in the Nix
-store, so the tablet needs Nix. [reNix](https://github.com/cyprienruffino/reNix)
-installs Nix on the tablet and reTerm with it, through reTerm's
-home-manager module ([nix/home-manager.nix](nix/home-manager.nix)). In your
-config's flake inputs:
+Then, from a PC, with the tablet connected over USB (or use its Wi-Fi
+address instead of `10.11.99.1`):
+
+```sh
+curl -L https://github.com/cyprienruffino/reTerm/releases/latest/download/reterm-aarch64.tar.gz | ssh root@10.11.99.1 'tar -xzf - -C /home/root/xovi/exthome/appload/'
+```
+
+and tap **Reload** in AppLoad's menu. SSH asks for the tablet's password,
+shown in Settings, on the *Copyrights and licenses* page.
+
+- **Update**: run the same command, with reTerm closed.
+- **Uninstall**: `ssh root@10.11.99.1 rm -r /home/root/xovi/exthome/appload/reterm`.
+
+### With reNix
+
+If you use [reNix](https://github.com/cyprienruffino/reNix), add the flake
+to your configuration's inputs:
 
 ```nix
 reterm = {
@@ -47,86 +52,39 @@ reterm = {
 };
 ```
 
-with `reterm.homeModules.default` next to reNix's in its modules, and in its
-home-manager configuration:
+`reterm.homeModules.default` to its modules, and:
 
 ```nix
 programs.reterm = {
   enable = true;
-  settings = { keymap = "auto"; auto-refresh = 1024; };  # its config.toml
+  settings = { keymap = "auto"; auto-refresh = 1024; };   # its config.toml
 };
 ```
 
-`settings` become `~/.config/reterm/config.toml` ([Config](#config)).
-Without them, reTerm writes its own default config on its first start.
+## Use
 
-reTerm is built on [rMlib-Paper-Pro](https://github.com/cyprienruffino/rMlib-Paper-Pro),
-rM2-stuff's rMlib ported to the Paper Pro family. `package.nix` is for
-`callPackage`, and reNix cross-compiles it on a PC; on an aarch64 machine,
-`nix build .#reterm` builds the app natively: result is the app's folder.
+Open **reTerm** in AppLoad. For the keyboard, swipe down from the top of
+the screen and tap the keyboard button in AppLoad's title bar. Type `exit`
+to close it.
 
-On a PC, `nix run .#emulator` runs reTerm in an SDL window (rMlib's
-emulator), and building it runs the unit tests. For development,
-`nix develop` gives the emulator's dependencies:
+Settings are in `~/.config/reterm/config.toml`, created on the first
+start: the keyboard, rotation, refresh, key repeat. See
+[docs/config.md](docs/config.md).
 
-```sh
-nix develop
-cmake -B build -G Ninja -DBUILD_TESTS=ON
-cmake --build build && ctest --test-dir build
-```
-
-## Config
-
-`~/.config/reterm/config.toml`, created on the first start. For the syntax see
-[config.cpp](apps/yaft/config.cpp). The default:
+**GUI apps**: with
+[remarkable-wayland](https://github.com/cyprienruffino/remarkable-wayland)
+installed, set its path in the config:
 
 ```toml
-# reTerm's on-screen keyboard:
-#  * none: AppLoad's instead (the keyboard button in the title bar, shown
-#    with a swipe down from the top), which GUI apps started here use too
-#  * qwerty
-layout = "none"
-
-# Keymap for any physical keyboards:
-#  * auto: the standard layout for the language the keyboard reports
-#    (fr, de...), where the app ships its xkb data; else rm-qwerty
-#  * rm-qwerty (the US rM pogo keyboard), qwerty, timower
-keymap = "auto"
-
-# Auto rotate if keyboard is connected.
-auto-rotate = true
-
-# Orientation if no keyboard is connected:
-#  * none, clockwise, inverted, counterclockwise
-rotation = "none"
-
-# Do a full refresh after 1024 updates.
-# Set to 0 to disable auto refresh.
-auto-refresh = 1024
-
-# Repeat delay for keyboards.
-repeat-delay = 600
-# Repeat rate in chars per second.
-repeat-rate = 25
-
-# remarkable-wayland's path, to run GUI (Wayland) apps from the shell: an
-# app started here takes the window until it quits. Empty: no Wayland.
-wayland = ""
+wayland = "/home/root/xovi/exthome/appload/remarkable-wayland/bin/remarkable-wayland"
 ```
 
-## Layout of the code
+An app started in the shell then takes reTerm's window until it quits.
+(remarkable-wayland's reNix module sets this for you.)
 
-The code keeps rM2-stuff's layout, so fixes from upstream still apply:
+## Building
 
-- [apps/yaft](apps/yaft): the terminal.
-- [cmake/ghostty-vt](cmake/ghostty-vt): libghostty-vt, prebuilt by Nix
-  ([nix/ghostty-vt.nix](nix/ghostty-vt.nix)) or built with zig.
-- [test/unit](test/unit): Yaft's unit tests.
-- [package.nix](package.nix) and [nix/](nix): the Nix package, and
-  `programs.reterm`, the home-manager module.
-
-rMlib and unistdpp, rM2-stuff's UI library and Unix wrappers, are
-rMlib-Paper-Pro's now.
+See [docs/development.md](docs/development.md).
 
 ## Credits and licences
 
