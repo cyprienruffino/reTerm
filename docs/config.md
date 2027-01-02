@@ -32,7 +32,7 @@ repeat-delay = 600
 # Repeat rate in chars per second.
 repeat-rate = 25
 
-# remarkable-wayland's path, to run GUI (Wayland) apps from the shell: an
+# remarkable-wayland-appload's path, to run GUI (Wayland) apps from the shell: an
 # app started here takes the window until it quits. Empty: no Wayland.
 wayland = ""
 ```

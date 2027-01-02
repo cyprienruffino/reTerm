@@ -102,7 +102,7 @@ private:
   rmlib::FdHandle sigFdHandle;
 
   pid_t shellPid = -1;
-  // remarkable-wayland, while GUI apps have the window
+  // remarkable-wayland-appload, while GUI apps have the window
   pid_t compositorPid = -1;
   unistdpp::FD waylandSocket;
   std::string waylandPath;

@@ -17,7 +17,7 @@ see [Credits and licences](#credits-and-licences).
   German...), dead keys and AltGr included.
 - **Rotation**: it turns with the screen.
 - **GUI apps** started in the shell open in reTerm's window, with
-  [remarkable-wayland](https://github.com/cyprienruffino/remarkable-wayland),
+  [remarkable-wayland-appload](https://github.com/cyprienruffino/remarkable-wayland-appload),
   until they quit.
 
 ## Install
@@ -72,15 +72,15 @@ start: the keyboard, rotation, refresh, key repeat. See
 [docs/config.md](docs/config.md).
 
 **GUI apps**: with
-[remarkable-wayland](https://github.com/cyprienruffino/remarkable-wayland)
+[remarkable-wayland-appload](https://github.com/cyprienruffino/remarkable-wayland-appload)
 installed, set its path in the config:
 
 ```toml
-wayland = "/home/root/.local/share/remarkable-wayland/bin/remarkable-wayland"
+wayland = "/home/root/.local/share/remarkable-wayland-appload/bin/remarkable-wayland-appload"
 ```
 
 An app started in the shell then takes reTerm's window until it quits.
-(remarkable-wayland's reNix module sets this for you.)
+(remarkable-wayland-appload's reNix module sets this for you.)
 
 ## Building
 

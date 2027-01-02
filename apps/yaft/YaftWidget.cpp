@@ -26,7 +26,7 @@ namespace {
 const char* termName = "xterm-256color";
 
 // Children's ends reach the event loop through a pipe: the shell's ends
-// reTerm, remarkable-wayland's gives the window back
+// reTerm, remarkable-wayland-appload's gives the window back
 int sigPipe[2] = { -1, -1 };
 
 void
@@ -81,7 +81,7 @@ forkAndExec(int* master,
   return pid;
 }
 
-// Wayland apps started in the shell find remarkable-wayland's socket, and
+// Wayland apps started in the shell find remarkable-wayland-appload's socket, and
 // use Wayland, drawing without OpenGL. AppLoad passes xochitl's Qt
 // settings on: they're not for these apps.
 void
@@ -231,7 +231,7 @@ YaftState::reapChildren(rmlib::AppContext& ctx) {
     } else if (pid == compositorPid) {
       compositorPid = -1;
       if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
-        logTerm("reterm: remarkable-wayland failed\r\n");
+        logTerm("reterm: remarkable-wayland-appload failed\r\n");
       }
       // Clients it left waiting can't be served: turned away, or the next
       // compositor would start for nothing
@@ -247,7 +247,7 @@ YaftState::reapChildren(rmlib::AppContext& ctx) {
 }
 
 // GUI apps started in the shell connect to this socket. The first one
-// starts remarkable-wayland on it, in reTerm's window (AppLoad lets several
+// starts remarkable-wayland-appload on it, in reTerm's window (AppLoad lets several
 // programs share one): reTerm hands it over, neither drawing nor reading
 // input, until the last app is gone and the compositor exits.
 void
@@ -299,7 +299,7 @@ YaftState::startCompositor(rmlib::AppContext& ctx) {
     _exit(127);
   }
   if (pid < 0) {
-    logTerm("reterm: can't start remarkable-wayland\r\n");
+    logTerm("reterm: can't start remarkable-wayland-appload\r\n");
     listenWayland(ctx);
     return;
   }
